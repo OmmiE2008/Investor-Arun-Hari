@@ -2,6 +2,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Sureshot.Application.Common;
+using Sureshot.Application.Assessment;
+using Sureshot.Domain.Assessment;
+using Sureshot.Domain.Goals;
 using Sureshot.Domain.Identity;
 using Sureshot.Domain.Platform;
 using Sureshot.Domain.Programme;
@@ -84,6 +87,9 @@ public class Seeder(AppDbContext db, IPasswordService passwords, IConfiguration 
         }
         await db.SaveChangesAsync(ct);
 
+        await SeedGoalMetricsAsync(ct);
+        await SeedCoachingRulesAsync(ct);
+        await SeedQuestionBankAsync(now, ct);
         await SeedSuperAdminAsync(now, ct);
         if (config.GetValue<bool>("Seed:DemoCohort")) await SeedDemoCohortAsync(now, ct);
     }
@@ -100,19 +106,37 @@ public class Seeder(AppDbContext db, IPasswordService passwords, IConfiguration 
             (SystemRoles.Admin, "Programme Admin", "Runs the programme day to day.", true,
                 p.Except(new[] { Permissions.RolesManage, Permissions.SettingsManage, Permissions.FlagsManage }).ToArray()),
             (SystemRoles.PartnerAdmin, "Partner Admin", "Sees and supports the agents of their own cohort or assignment.", false,
-                new[] { Permissions.UsersView, Permissions.CohortsView, Permissions.AssessmentView }),
-            (SystemRoles.Mentor, "Mentor", "Coaches assigned agents.", false, new[] { Permissions.UsersView, Permissions.AssessmentView }),
+                PartnerPermissions),
+            (SystemRoles.Mentor, "Mentor", "Coaches assigned agents.", false, MentorPermissions),
             (SystemRoles.Agent, "Agent", "Programme participant.", false, Array.Empty<string>()),
         };
+        // Permissions added in later releases are granted to system roles once; an owner's later removal sticks.
+        var knownSetting = await db.SystemSettings.FirstOrDefaultAsync(s => s.Key == "seed.known_permissions", ct);
+        var known = knownSetting?.Value.Split(',', StringSplitOptions.RemoveEmptyEntries).ToHashSet() ?? new HashSet<string>();
         foreach (var d in defs)
         {
-            if (await db.Roles.AnyAsync(r => r.Code == d.Code, ct)) continue;
+            var existing = await db.Roles.Include(r => r.Permissions).FirstOrDefaultAsync(r => r.Code == d.Code, ct);
+            if (existing is not null)
+            {
+                if (knownSetting is null) continue;
+                foreach (var perm in d.Perms.Where(x => !known.Contains(x) && existing.Permissions.All(rp => rp.Permission != x)))
+                    existing.Permissions.Add(new RolePermission { RoleId = existing.Id, Permission = perm });
+                continue;
+            }
             var role = new Role { Code = d.Code, Name = d.Name, Description = d.Description, IsSystem = true, RequiresMfa = d.Mfa };
             foreach (var perm in d.Perms) role.Permissions.Add(new RolePermission { RoleId = role.Id, Permission = perm });
             db.Roles.Add(role);
         }
+        var all = string.Join(',', Permissions.All);
+        if (knownSetting is null) db.SystemSettings.Add(new SystemSetting { Key = "seed.known_permissions", Value = all, UpdatedAt = clock.UtcNow });
+        else { knownSetting.Value = all; knownSetting.UpdatedAt = clock.UtcNow; }
         await db.SaveChangesAsync(ct);
     }
+
+    private static readonly string[] PartnerPermissions =
+        { Permissions.UsersView, Permissions.CohortsView, Permissions.AssessmentView, Permissions.GoalsView };
+    private static readonly string[] MentorPermissions =
+        { Permissions.UsersView, Permissions.AssessmentView, Permissions.GoalsView };
 
     /// <summary>Creates the first Super Admin from configuration (environment or secret store). Nothing is hard-coded.</summary>
     private async Task SeedSuperAdminAsync(DateTimeOffset now, CancellationToken ct)
@@ -138,6 +162,60 @@ public class Seeder(AppDbContext db, IPasswordService passwords, IConfiguration 
         db.AuditLogs.Add(new AuditLog { At = now, Action = "user.bootstrap_super_admin", EntityType = "user", EntityId = user.Id.ToString() });
         await db.SaveChangesAsync(ct);
         log.LogInformation("Bootstrap Super Admin created for {Email}. They must change the password and set up an authenticator on first sign-in.", email);
+    }
+
+    private async Task SeedGoalMetricsAsync(CancellationToken ct)
+    {
+        if (await db.GoalMetrics.AnyAsync(ct)) return;
+        var defs = new (string Code, string Name, string Hindi, string Unit, MetricKind Kind, MetricPeriod Period, bool Required, decimal Min, decimal Max, string Definition)[]
+        {
+            ("annual_fyp", "First-year premium", "प्रथम वर्ष प्रीमियम", "₹", MetricKind.Outcome, MetricPeriod.Annual, true, 10000, 100_000_000, "New first-year premium completed in the programme year."),
+            ("annual_policies", "Policies", "पॉलिसियाँ", "policies", MetricKind.Outcome, MetricPeriod.Annual, true, 1, 5000, "New policies completed in the programme year."),
+            ("weekly_meetings", "Customer meetings per week", "प्रति सप्ताह ग्राहक मीटिंग", "meetings", MetricKind.Activity, MetricPeriod.Weekly, true, 1, 200, "Face-to-face or video meetings with prospects or customers."),
+            ("weekly_presentations", "Presentations per week", "प्रति सप्ताह प्रेज़ेंटेशन", "presentations", MetricKind.Activity, MetricPeriod.Weekly, true, 1, 100, "Full needs-based presentations of a plan."),
+            ("daily_prospects", "New prospects per day", "प्रति दिन नए संभावित ग्राहक", "prospects", MetricKind.Activity, MetricPeriod.Daily, false, 0, 100, "New names added to your prospect list."),
+            ("daily_calls", "Calls per day", "प्रति दिन कॉल", "calls", MetricKind.Activity, MetricPeriod.Daily, false, 0, 200, "Calls to prospects or customers."),
+        };
+        var i = 0;
+        foreach (var d in defs)
+            db.GoalMetrics.Add(new GoalMetricDefinition
+            {
+                Code = d.Code, Name = d.Name, NameI18n = new() { ["hi"] = d.Hindi }, Unit = d.Unit, Kind = d.Kind, Period = d.Period,
+                Required = d.Required, Min = d.Min, Max = d.Max, Definition = d.Definition, SortOrder = ++i,
+            });
+        await db.SaveChangesAsync(ct);
+    }
+
+    private async Task SeedCoachingRulesAsync(CancellationToken ct)
+    {
+        if (await db.CoachingRules.AnyAsync(ct)) return;
+        var rules = new (string Dim, decimal Below, string Text)[]
+        {
+            ("Prospecting", 60, "Build a referral habit: ask every satisfied customer for two names this month (Academy: Prospecting track)."),
+            ("Sales", 60, "Practise needs-based selling: use a fact-find on every presentation (Academy: Needs analysis)."),
+            ("Knowledge", 60, "Refresh product knowledge on term, endowment and riders (Academy: Product foundations)."),
+            ("Discipline", 60, "Plan tomorrow every evening and report daily for 21 days straight."),
+            ("Customer relationships", 60, "Set premium-due and birthday reminders for every customer."),
+            ("Confidence", 50, "Pair with a mentor for weekly call practice."),
+            ("Motivation", 50, "Write down your MDRT reason and review it every Monday."),
+        };
+        foreach (var r in rules) db.CoachingRules.Add(new CoachingRule { Dimension = r.Dim, BelowScore = r.Below, Recommendation = r.Text });
+        await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>Loads the reviewed question spreadsheet as a draft on first start, when a path is configured. Admins review and publish it.</summary>
+    private async Task SeedQuestionBankAsync(DateTimeOffset now, CancellationToken ct)
+    {
+        var path = config["Seed:QuestionBankPath"];
+        if (string.IsNullOrEmpty(path) || await db.AssessmentTemplates.AnyAsync(ct)) return;
+        if (!File.Exists(path)) { log.LogWarning("Question bank file {Path} not found; skipping.", path); return; }
+        await using var stream = File.OpenRead(path);
+        var (template, issues) = QuestionBankService.BuildFromRows(TabularFile.Read(stream, path, "Questions"), now);
+        if (issues.Count > 0) { log.LogWarning("Question bank file has {Count} problems; skipping.", issues.Count); return; }
+        if (config.GetValue<bool>("Seed:PublishQuestionBank")) { template.Status = TemplateStatus.Published; template.PublishedAt = now; }
+        db.AssessmentTemplates.Add(template);
+        await db.SaveChangesAsync(ct);
+        log.LogInformation("Seeded question bank with {Count} questions.", template.Questions.Count);
     }
 
     private async Task SeedDemoCohortAsync(DateTimeOffset now, CancellationToken ct)

@@ -120,6 +120,37 @@ public class TestApp : WebApplicationFactory<Program>, IAsyncLifetime
         return (Guid.Parse(body["userId"]!.GetValue<string>()), mobile, body["temporaryPassword"]!.GetValue<string>());
     }
 
+    private readonly SemaphoreSlim _bankLock = new(1, 1);
+    private bool _bankReady;
+
+    public static string QuestionBankPath()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "docs", "assessment", "question-bank-v0.2.xlsx"))) dir = dir.Parent;
+        return Path.Combine(dir?.FullName ?? throw new FileNotFoundException("question-bank-v0.2.xlsx"), "docs", "assessment", "question-bank-v0.2.xlsx");
+    }
+
+    /// <summary>Imports and publishes the reviewed question bank once, and switches the sprint 2 modules on.</summary>
+    public async Task EnsureQuestionBankAsync()
+    {
+        await _bankLock.WaitAsync();
+        try
+        {
+            if (_bankReady) return;
+            var owner = await OwnerAsync();
+            foreach (var flag in new[] { "assessment", "goals" })
+                Assert.Equal(HttpStatusCode.NoContent, (await owner.Client.PutAsJsonAsync($"/v1/admin/feature-flags/{flag}", new { enabled = true, reason = "tests" })).StatusCode);
+            using var form = new MultipartFormDataContent();
+            var file = new ByteArrayContent(await File.ReadAllBytesAsync(QuestionBankPath()));
+            form.Add(file, "file", "question-bank-v0.2.xlsx");
+            var body = await Session.ReadAsync(await owner.Client.PostAsync("/v1/admin/assessment/import", form), HttpStatusCode.OK);
+            var id = body["template"]!["id"]!.GetValue<string>();
+            await Session.ReadAsync(await owner.Client.PostAsync($"/v1/admin/assessment/templates/{id}/publish", null), HttpStatusCode.OK);
+            _bankReady = true;
+        }
+        finally { _bankLock.Release(); }
+    }
+
     /// <summary>An agent who has finished onboarding.</summary>
     public async Task<(Session Session, Guid Id)> OnboardedAgentAsync(Guid cohortId)
     {

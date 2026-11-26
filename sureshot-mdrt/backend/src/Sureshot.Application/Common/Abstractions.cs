@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Sureshot.Domain.Assessment;
+using Sureshot.Domain.Goals;
 using Sureshot.Domain.Identity;
 using Sureshot.Domain.Platform;
 using Sureshot.Domain.Programme;
@@ -27,6 +29,21 @@ public interface IAppDbContext
     DbSet<OutboxEmail> OutboxEmails { get; }
     DbSet<ConsentDocument> ConsentDocuments { get; }
     DbSet<ConsentAcceptance> ConsentAcceptances { get; }
+
+    DbSet<AssessmentTemplate> AssessmentTemplates { get; }
+    DbSet<AssessmentSection> AssessmentSections { get; }
+    DbSet<Question> Questions { get; }
+    DbSet<QuestionOption> QuestionOptions { get; }
+    DbSet<AssessmentAssignment> AssessmentAssignments { get; }
+    DbSet<AssessmentAttempt> AssessmentAttempts { get; }
+    DbSet<Answer> Answers { get; }
+    DbSet<AgentSkillProfile> SkillProfiles { get; }
+    DbSet<CoachingRule> CoachingRules { get; }
+    DbSet<GoalMetricDefinition> GoalMetrics { get; }
+    DbSet<GoalDraft> GoalDrafts { get; }
+    DbSet<GoalVersion> GoalVersions { get; }
+    DbSet<GoalCurrent> GoalCurrents { get; }
+    DbSet<GoalResetRequest> GoalResetRequests { get; }
 
     DatabaseFacade Database { get; }
     Task<int> SaveChangesAsync(CancellationToken ct = default);

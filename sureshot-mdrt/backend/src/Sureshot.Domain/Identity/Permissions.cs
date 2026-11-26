@@ -17,18 +17,23 @@ public static class Permissions
     public const string AuditView = "audit.view";
     public const string AssessmentConfigure = "assessment.configure";
     public const string AssessmentView = "assessment.view";
+    public const string AssessmentReopen = "assessment.reopen";
+    public const string GoalsView = "goals.view";
+    public const string GoalsConfigure = "goals.configure";
+    public const string GoalsResetApprove = "goals.reset.approve";
 
     public static readonly IReadOnlyList<string> All = new[]
     {
         UsersView, UsersCreate, UsersManage, UsersApprove, RolesManage,
         CohortsView, CohortsManage, SettingsManage, FlagsManage, TranslationsManage,
-        ConsentManage, AuditView, AssessmentConfigure, AssessmentView,
+        ConsentManage, AuditView, AssessmentConfigure, AssessmentView, AssessmentReopen,
+        GoalsView, GoalsConfigure, GoalsResetApprove,
     };
 
     /// <summary>Permissions whose holders must use MFA (approve, export or configure).</summary>
     public static readonly IReadOnlySet<string> Sensitive = new HashSet<string>
     {
         UsersApprove, UsersManage, RolesManage, CohortsManage, SettingsManage, FlagsManage,
-        TranslationsManage, ConsentManage, AssessmentConfigure,
+        TranslationsManage, ConsentManage, AssessmentConfigure, AssessmentReopen, GoalsConfigure, GoalsResetApprove,
     };
 }

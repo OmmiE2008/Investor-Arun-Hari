@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Sureshot.Application.Common;
+using Sureshot.Domain.Assessment;
+using Sureshot.Domain.Goals;
 using Sureshot.Domain.Identity;
 using Sureshot.Domain.Platform;
 using Sureshot.Domain.Programme;
@@ -29,6 +31,21 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<ConsentDocument> ConsentDocuments => Set<ConsentDocument>();
     public DbSet<ConsentAcceptance> ConsentAcceptances => Set<ConsentAcceptance>();
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
+
+    public DbSet<AssessmentTemplate> AssessmentTemplates => Set<AssessmentTemplate>();
+    public DbSet<AssessmentSection> AssessmentSections => Set<AssessmentSection>();
+    public DbSet<Question> Questions => Set<Question>();
+    public DbSet<QuestionOption> QuestionOptions => Set<QuestionOption>();
+    public DbSet<AssessmentAssignment> AssessmentAssignments => Set<AssessmentAssignment>();
+    public DbSet<AssessmentAttempt> AssessmentAttempts => Set<AssessmentAttempt>();
+    public DbSet<Answer> Answers => Set<Answer>();
+    public DbSet<AgentSkillProfile> SkillProfiles => Set<AgentSkillProfile>();
+    public DbSet<CoachingRule> CoachingRules => Set<CoachingRule>();
+    public DbSet<GoalMetricDefinition> GoalMetrics => Set<GoalMetricDefinition>();
+    public DbSet<GoalDraft> GoalDrafts => Set<GoalDraft>();
+    public DbSet<GoalVersion> GoalVersions => Set<GoalVersion>();
+    public DbSet<GoalCurrent> GoalCurrents => Set<GoalCurrent>();
+    public DbSet<GoalResetRequest> GoalResetRequests => Set<GoalResetRequest>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -174,5 +191,119 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasOne<ConsentDocument>().WithMany().HasForeignKey(x => x.DocumentId).OnDelete(DeleteBehavior.Restrict);
         });
         b.Entity<DataProtectionKey>().ToTable("data_protection_keys");
+
+        ConfigureAssessment(b);
+        ConfigureGoals(b);
+
+        // Ids are created in code (UUID v7), so a new child added through a navigation is inserted, not updated.
+        foreach (var et in b.Model.GetEntityTypes().Where(t => typeof(Sureshot.Domain.Entity).IsAssignableFrom(t.ClrType)))
+            b.Entity(et.ClrType).Property(nameof(Sureshot.Domain.Entity.Id)).ValueGeneratedNever();
+    }
+
+    private static void ConfigureAssessment(ModelBuilder b)
+    {
+        const string s = "assessment";
+        b.Entity<AssessmentTemplate>(e =>
+        {
+            e.ToTable("templates", s);
+            e.HasIndex(x => new { x.Code, x.Version }).IsUnique();
+            e.HasIndex(x => x.Code).IsUnique().HasFilter("status = 1").HasDatabaseName("ux_templates_one_published");
+            e.HasIndex(x => x.Code).IsUnique().HasFilter("status = 0").HasDatabaseName("ux_templates_one_draft");
+            e.HasMany(x => x.Sections).WithOne().HasForeignKey(x => x.TemplateId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.Questions).WithOne().HasForeignKey(x => x.TemplateId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<AssessmentSection>(e =>
+        {
+            e.ToTable("sections", s);
+            e.HasIndex(x => new { x.TemplateId, x.Number }).IsUnique();
+            e.Property(x => x.TitleI18n).HasJson();
+        });
+        b.Entity<Question>(e =>
+        {
+            e.ToTable("questions", s);
+            e.HasIndex(x => new { x.TemplateId, x.Code }).IsUnique();
+            e.HasOne<AssessmentSection>().WithMany().HasForeignKey(x => x.SectionId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.TextI18n).HasJson();
+            e.Property(x => x.Condition).HasJson();
+            e.Property(x => x.Code).HasMaxLength(20);
+            e.HasMany(x => x.Options).WithOne().HasForeignKey(x => x.QuestionId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<QuestionOption>(e =>
+        {
+            e.ToTable("question_options", s);
+            e.Property(x => x.LabelI18n).HasJson();
+        });
+        b.Entity<AssessmentAssignment>(e =>
+        {
+            e.ToTable("assignments", s);
+            e.HasIndex(x => new { x.CohortId, x.TemplateCode }).IsUnique();
+            e.HasOne<Cohort>().WithMany().HasForeignKey(x => x.CohortId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<AssessmentAttempt>(e =>
+        {
+            e.ToTable("attempts", s);
+            e.HasIndex(x => new { x.UserId, x.AssignmentId }).IsUnique().HasFilter("status <> 2").HasDatabaseName("ux_attempts_one_live");
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<AssessmentTemplate>().WithMany().HasForeignKey(x => x.TemplateId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<AssessmentAssignment>().WithMany().HasForeignKey(x => x.AssignmentId).OnDelete(DeleteBehavior.Restrict);
+            e.HasMany(x => x.Answers).WithOne().HasForeignKey(x => x.AttemptId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<Answer>(e =>
+        {
+            e.ToTable("answers", s);
+            e.HasIndex(x => new { x.AttemptId, x.QuestionId }).IsUnique();
+            e.Property(x => x.ValueJson).HasColumnType("jsonb");
+        });
+        b.Entity<AgentSkillProfile>(e =>
+        {
+            e.ToTable("skill_profiles", s);
+            e.HasIndex(x => x.UserId);
+            e.HasIndex(x => x.AttemptId).IsUnique();
+            e.Property(x => x.Scores).HasJson();
+            e.Property(x => x.Strengths).HasJson();
+            e.Property(x => x.DevelopmentAreas).HasJson();
+            e.Property(x => x.Recommendations).HasJson();
+            e.Property(x => x.Baseline).HasJson();
+        });
+        b.Entity<CoachingRule>(e => e.ToTable("coaching_rules", s));
+    }
+
+    private static void ConfigureGoals(ModelBuilder b)
+    {
+        const string s = "goals";
+        b.Entity<GoalMetricDefinition>(e =>
+        {
+            e.ToTable("metric_definitions", s);
+            e.HasIndex(x => new { x.CohortId, x.Code }).IsUnique().AreNullsDistinct(false);
+            e.Property(x => x.NameI18n).HasJson();
+        });
+        b.Entity<GoalDraft>(e =>
+        {
+            e.ToTable("drafts", s);
+            e.HasKey(x => x.EnrolmentId);
+            e.Property(x => x.Values).HasJson();
+            e.HasOne<Enrolment>().WithOne().HasForeignKey<GoalDraft>(x => x.EnrolmentId);
+        });
+        b.Entity<GoalVersion>(e =>
+        {
+            e.ToTable("goal_versions", s);
+            e.HasIndex(x => new { x.EnrolmentId, x.VersionNumber }).IsUnique();
+            e.Property(x => x.Values).HasJson();
+            e.Property(x => x.MonthlyBreakdown).HasJson();
+            e.Property(x => x.PlannerSnapshotJson).HasColumnType("jsonb");
+            e.HasOne<Enrolment>().WithMany().HasForeignKey(x => x.EnrolmentId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<GoalCurrent>(e =>
+        {
+            e.ToTable("goal_current", s);
+            e.HasKey(x => x.EnrolmentId);
+            e.HasOne<GoalVersion>().WithMany().HasForeignKey(x => x.GoalVersionId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<GoalResetRequest>(e =>
+        {
+            e.ToTable("reset_requests", s);
+            e.HasIndex(x => x.EnrolmentId).IsUnique().HasFilter("status = 0").HasDatabaseName("ux_reset_one_pending");
+            e.Property(x => x.Proposed).HasJson();
+        });
     }
 }

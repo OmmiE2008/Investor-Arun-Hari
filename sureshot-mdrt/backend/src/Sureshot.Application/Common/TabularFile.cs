@@ -8,12 +8,12 @@ public static class TabularFile
 {
     public record Row(int Number, IReadOnlyDictionary<string, string> Cells);
 
-    public static List<Row> Read(Stream stream, string fileName)
+    public static List<Row> Read(Stream stream, string fileName, string? preferredSheet = null)
     {
         var ext = Path.GetExtension(fileName).ToLowerInvariant();
         var raw = ext switch
         {
-            ".xlsx" => ReadXlsx(stream),
+            ".xlsx" => ReadXlsx(stream, preferredSheet),
             ".csv" => ReadCsv(stream),
             _ => throw AppException.Validation("import.file_type", "Upload a .csv or .xlsx file."),
         };
@@ -32,12 +32,14 @@ public static class TabularFile
     }
 
     private static string NormaliseHeader(string h) =>
-        new string(h.Trim().ToLowerInvariant().Select(ch => char.IsLetterOrDigit(ch) ? ch : '_').ToArray()).Trim('_');
+        System.Text.RegularExpressions.Regex.Replace(
+            new string(h.Trim().ToLowerInvariant().Select(ch => char.IsLetterOrDigit(ch) ? ch : '_').ToArray()), "_+", "_").Trim('_');
 
-    private static List<List<string>> ReadXlsx(Stream stream)
+    private static List<List<string>> ReadXlsx(Stream stream, string? preferredSheet)
     {
         using var wb = new XLWorkbook(stream);
-        var ws = wb.Worksheets.First();
+        var ws = (preferredSheet is null ? null : wb.Worksheets.FirstOrDefault(w => string.Equals(w.Name, preferredSheet, StringComparison.OrdinalIgnoreCase)))
+                 ?? wb.Worksheets.First();
         var range = ws.RangeUsed();
         var result = new List<List<string>>();
         if (range is null) return result;

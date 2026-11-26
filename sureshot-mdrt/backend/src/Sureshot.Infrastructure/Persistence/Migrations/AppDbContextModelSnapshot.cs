@@ -46,10 +46,695 @@ namespace Sureshot.Infrastructure.Persistence.Migrations
                     b.ToTable("data_protection_keys", "core");
                 });
 
+            modelBuilder.Entity("Sureshot.Domain.Assessment.AgentSkillProfile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AttemptId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("attempt_id");
+
+                    b.Property<string>("Baseline")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("baseline");
+
+                    b.Property<string>("DevelopmentAreas")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("development_areas");
+
+                    b.Property<DateTimeOffset>("GeneratedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("generated_at");
+
+                    b.Property<string>("Recommendations")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("recommendations");
+
+                    b.Property<string>("RubricVersion")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("rubric_version");
+
+                    b.Property<string>("Scores")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("scores");
+
+                    b.Property<string>("Strengths")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("strengths");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_skill_profiles");
+
+                    b.HasIndex("AttemptId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_skill_profiles_attempt_id");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_skill_profiles_user_id");
+
+                    b.ToTable("skill_profiles", "assessment");
+                });
+
+            modelBuilder.Entity("Sureshot.Domain.Assessment.Answer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AttemptId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("attempt_id");
+
+                    b.Property<string>("QuestionCode")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("question_code");
+
+                    b.Property<Guid>("QuestionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("question_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("ValueJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("value_json");
+
+                    b.HasKey("Id")
+                        .HasName("pk_answers");
+
+                    b.HasIndex("AttemptId", "QuestionId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_answers_attempt_id_question_id");
+
+                    b.ToTable("answers", "assessment");
+                });
+
+            modelBuilder.Entity("Sureshot.Domain.Assessment.AssessmentAssignment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CohortId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cohort_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateOnly?>("DueDate")
+                        .HasColumnType("date")
+                        .HasColumnName("due_date");
+
+                    b.Property<string>("TemplateCode")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("template_code");
+
+                    b.HasKey("Id")
+                        .HasName("pk_assignments");
+
+                    b.HasIndex("CohortId", "TemplateCode")
+                        .IsUnique()
+                        .HasDatabaseName("ix_assignments_cohort_id_template_code");
+
+                    b.ToTable("assignments", "assessment");
+                });
+
+            modelBuilder.Entity("Sureshot.Domain.Assessment.AssessmentAttempt", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AssignmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assignment_id");
+
+                    b.Property<string>("LastQuestionCode")
+                        .HasColumnType("text")
+                        .HasColumnName("last_question_code");
+
+                    b.Property<string>("ReopenReason")
+                        .HasColumnType("text")
+                        .HasColumnName("reopen_reason");
+
+                    b.Property<Guid?>("ReopenedFromId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reopened_from_id");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
+
+                    b.Property<Guid>("TemplateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("template_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_attempts");
+
+                    b.HasIndex("AssignmentId")
+                        .HasDatabaseName("ix_attempts_assignment_id");
+
+                    b.HasIndex("TemplateId")
+                        .HasDatabaseName("ix_attempts_template_id");
+
+                    b.HasIndex("UserId", "AssignmentId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_attempts_one_live")
+                        .HasFilter("status <> 2");
+
+                    b.ToTable("attempts", "assessment");
+                });
+
+            modelBuilder.Entity("Sureshot.Domain.Assessment.AssessmentSection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("AllOptional")
+                        .HasColumnType("boolean")
+                        .HasColumnName("all_optional");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("text")
+                        .HasColumnName("description");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer")
+                        .HasColumnName("number");
+
+                    b.Property<bool>("Restricted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("restricted");
+
+                    b.Property<Guid>("TemplateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("template_id");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("title");
+
+                    b.Property<string>("TitleI18n")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("title_i18n");
+
+                    b.HasKey("Id")
+                        .HasName("pk_sections");
+
+                    b.HasIndex("TemplateId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ix_sections_template_id_number");
+
+                    b.ToTable("sections", "assessment");
+                });
+
+            modelBuilder.Entity("Sureshot.Domain.Assessment.AssessmentTemplate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("code");
+
+                    b.Property<Guid?>("CopiedFromId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("copied_from_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<DateTimeOffset?>("PublishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("published_at");
+
+                    b.Property<Guid?>("PublishedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("published_by");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer")
+                        .HasColumnName("status");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_templates");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("ux_templates_one_draft")
+                        .HasFilter("status = 0");
+
+                    b.HasIndex("Code", "Version")
+                        .IsUnique()
+                        .HasDatabaseName("ix_templates_code_version");
+
+                    b.ToTable("templates", "assessment");
+                });
+
+            modelBuilder.Entity("Sureshot.Domain.Assessment.CoachingRule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("BelowScore")
+                        .HasColumnType("numeric")
+                        .HasColumnName("below_score");
+
+                    b.Property<string>("Dimension")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("dimension");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Recommendation")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("recommendation");
+
+                    b.HasKey("Id")
+                        .HasName("pk_coaching_rules");
+
+                    b.ToTable("coaching_rules", "assessment");
+                });
+
+            modelBuilder.Entity("Sureshot.Domain.Assessment.Question", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("code");
+
+                    b.Property<string>("Condition")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("condition");
+
+                    b.Property<string>("CorrectAnswer")
+                        .HasColumnType("text")
+                        .HasColumnName("correct_answer");
+
+                    b.Property<string>("Dimension")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("dimension");
+
+                    b.Property<decimal?>("Max")
+                        .HasColumnType("numeric")
+                        .HasColumnName("max");
+
+                    b.Property<decimal?>("Min")
+                        .HasColumnType("numeric")
+                        .HasColumnName("min");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("integer")
+                        .HasColumnName("order");
+
+                    b.Property<bool>("Required")
+                        .HasColumnType("boolean")
+                        .HasColumnName("required");
+
+                    b.Property<bool>("ReverseScored")
+                        .HasColumnType("boolean")
+                        .HasColumnName("reverse_scored");
+
+                    b.Property<Guid>("SectionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("section_id");
+
+                    b.Property<bool>("Sensitive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("sensitive");
+
+                    b.Property<Guid>("TemplateId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("template_id");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("text");
+
+                    b.Property<string>("TextI18n")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("text_i18n");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("integer")
+                        .HasColumnName("type");
+
+                    b.Property<string>("WhyWeAsk")
+                        .HasColumnType("text")
+                        .HasColumnName("why_we_ask");
+
+                    b.HasKey("Id")
+                        .HasName("pk_questions");
+
+                    b.HasIndex("SectionId")
+                        .HasDatabaseName("ix_questions_section_id");
+
+                    b.HasIndex("TemplateId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_questions_template_id_code");
+
+                    b.ToTable("questions", "assessment");
+                });
+
+            modelBuilder.Entity("Sureshot.Domain.Assessment.QuestionOption", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("LabelI18n")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("label_i18n");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("integer")
+                        .HasColumnName("order");
+
+                    b.Property<Guid>("QuestionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("question_id");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("value");
+
+                    b.HasKey("Id")
+                        .HasName("pk_question_options");
+
+                    b.HasIndex("QuestionId")
+                        .HasDatabaseName("ix_question_options_question_id");
+
+                    b.ToTable("question_options", "assessment");
+                });
+
+            modelBuilder.Entity("Sureshot.Domain.Goals.GoalCurrent", b =>
+                {
+                    b.Property<Guid>("EnrolmentId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("enrolment_id");
+
+                    b.Property<Guid>("GoalVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("goal_version_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("EnrolmentId")
+                        .HasName("pk_goal_current");
+
+                    b.HasIndex("GoalVersionId")
+                        .HasDatabaseName("ix_goal_current_goal_version_id");
+
+                    b.ToTable("goal_current", "goals");
+                });
+
+            modelBuilder.Entity("Sureshot.Domain.Goals.GoalDraft", b =>
+                {
+                    b.Property<Guid>("EnrolmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("enrolment_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("Values")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("values");
+
+                    b.HasKey("EnrolmentId")
+                        .HasName("pk_drafts");
+
+                    b.ToTable("drafts", "goals");
+                });
+
+            modelBuilder.Entity("Sureshot.Domain.Goals.GoalMetricDefinition", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("code");
+
+                    b.Property<Guid?>("CohortId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cohort_id");
+
+                    b.Property<string>("Definition")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("definition");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer")
+                        .HasColumnName("kind");
+
+                    b.Property<decimal>("Max")
+                        .HasColumnType("numeric")
+                        .HasColumnName("max");
+
+                    b.Property<decimal>("Min")
+                        .HasColumnType("numeric")
+                        .HasColumnName("min");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NameI18n")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("name_i18n");
+
+                    b.Property<int>("Period")
+                        .HasColumnType("integer")
+                        .HasColumnName("period");
+
+                    b.Property<bool>("Required")
+                        .HasColumnType("boolean")
+                        .HasColumnName("required");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("unit");
+
+                    b.HasKey("Id")
+                        .HasName("pk_metric_definitions");
+
+                    b.HasIndex("CohortId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_metric_definitions_cohort_id_code");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("CohortId", "Code"), false);
+
+                    b.ToTable("metric_definitions", "goals");
+                });
+
+            modelBuilder.Entity("Sureshot.Domain.Goals.GoalResetRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CurrentVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("current_version_id");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by");
+
+                    b.Property<string>("DecisionNote")
+                        .HasColumnType("text")
+                        .HasColumnName("decision_note");
+
+                    b.Property<Guid>("EnrolmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("enrolment_id");
+
+                    b.Property<Guid?>("NewVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("new_version_id");
+
+                    b.Property<string>("Proposed")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("proposed");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.Property<Guid>("RequestedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requested_by");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_reset_requests");
+
+                    b.HasIndex("EnrolmentId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_reset_one_pending")
+                        .HasFilter("status = 0");
+
+                    b.ToTable("reset_requests", "goals");
+                });
+
+            modelBuilder.Entity("Sureshot.Domain.Goals.GoalVersion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("DeclarationText")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("declaration_text");
+
+                    b.Property<Guid>("EnrolmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("enrolment_id");
+
+                    b.Property<DateTimeOffset>("LockedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("locked_at");
+
+                    b.Property<string>("MonthlyBreakdown")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("monthly_breakdown");
+
+                    b.Property<string>("PlannerSnapshotJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("planner_snapshot_json");
+
+                    b.Property<Guid?>("ResetRequestId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reset_request_id");
+
+                    b.Property<Guid>("SubmittedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("submitted_by");
+
+                    b.Property<string>("Values")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("values");
+
+                    b.Property<int>("VersionNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("version_number");
+
+                    b.HasKey("Id")
+                        .HasName("pk_goal_versions");
+
+                    b.HasIndex("EnrolmentId", "VersionNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ix_goal_versions_enrolment_id_version_number");
+
+                    b.ToTable("goal_versions", "goals");
+                });
+
             modelBuilder.Entity("Sureshot.Domain.Identity.AccessRequest", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -128,7 +813,6 @@ namespace Sureshot.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Sureshot.Domain.Identity.AgentAssignment", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -213,7 +897,6 @@ namespace Sureshot.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Sureshot.Domain.Identity.LoginEvent", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -255,7 +938,6 @@ namespace Sureshot.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Sureshot.Domain.Identity.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -319,7 +1001,6 @@ namespace Sureshot.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Sureshot.Domain.Identity.Role", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -377,7 +1058,6 @@ namespace Sureshot.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Sureshot.Domain.Identity.User", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -496,7 +1176,6 @@ namespace Sureshot.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Sureshot.Domain.Identity.UserRole", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -545,7 +1224,6 @@ namespace Sureshot.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Sureshot.Domain.Platform.AuditLog", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -602,7 +1280,6 @@ namespace Sureshot.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Sureshot.Domain.Platform.ConsentAcceptance", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -650,7 +1327,6 @@ namespace Sureshot.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Sureshot.Domain.Platform.ConsentDocument", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -772,7 +1448,6 @@ namespace Sureshot.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Sureshot.Domain.Platform.OutboxEmail", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -846,7 +1521,6 @@ namespace Sureshot.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Sureshot.Domain.Platform.TranslationString", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -907,7 +1581,6 @@ namespace Sureshot.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Sureshot.Domain.Programme.Cohort", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -977,7 +1650,6 @@ namespace Sureshot.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Sureshot.Domain.Programme.Enrolment", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
@@ -1008,6 +1680,117 @@ namespace Sureshot.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_enrolments_user_id_cohort_id");
 
                     b.ToTable("enrolments", "programme");
+                });
+
+            modelBuilder.Entity("Sureshot.Domain.Assessment.Answer", b =>
+                {
+                    b.HasOne("Sureshot.Domain.Assessment.AssessmentAttempt", null)
+                        .WithMany("Answers")
+                        .HasForeignKey("AttemptId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_answers_attempts_attempt_id");
+                });
+
+            modelBuilder.Entity("Sureshot.Domain.Assessment.AssessmentAssignment", b =>
+                {
+                    b.HasOne("Sureshot.Domain.Programme.Cohort", null)
+                        .WithMany()
+                        .HasForeignKey("CohortId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_assignments_cohorts_cohort_id");
+                });
+
+            modelBuilder.Entity("Sureshot.Domain.Assessment.AssessmentAttempt", b =>
+                {
+                    b.HasOne("Sureshot.Domain.Assessment.AssessmentAssignment", null)
+                        .WithMany()
+                        .HasForeignKey("AssignmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_attempts_assignments_assignment_id");
+
+                    b.HasOne("Sureshot.Domain.Assessment.AssessmentTemplate", null)
+                        .WithMany()
+                        .HasForeignKey("TemplateId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_attempts_templates_template_id");
+
+                    b.HasOne("Sureshot.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_attempts_users_user_id");
+                });
+
+            modelBuilder.Entity("Sureshot.Domain.Assessment.AssessmentSection", b =>
+                {
+                    b.HasOne("Sureshot.Domain.Assessment.AssessmentTemplate", null)
+                        .WithMany("Sections")
+                        .HasForeignKey("TemplateId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_sections_templates_template_id");
+                });
+
+            modelBuilder.Entity("Sureshot.Domain.Assessment.Question", b =>
+                {
+                    b.HasOne("Sureshot.Domain.Assessment.AssessmentSection", null)
+                        .WithMany()
+                        .HasForeignKey("SectionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_questions_sections_section_id");
+
+                    b.HasOne("Sureshot.Domain.Assessment.AssessmentTemplate", null)
+                        .WithMany("Questions")
+                        .HasForeignKey("TemplateId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_questions_templates_template_id");
+                });
+
+            modelBuilder.Entity("Sureshot.Domain.Assessment.QuestionOption", b =>
+                {
+                    b.HasOne("Sureshot.Domain.Assessment.Question", null)
+                        .WithMany("Options")
+                        .HasForeignKey("QuestionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_question_options_questions_question_id");
+                });
+
+            modelBuilder.Entity("Sureshot.Domain.Goals.GoalCurrent", b =>
+                {
+                    b.HasOne("Sureshot.Domain.Goals.GoalVersion", null)
+                        .WithMany()
+                        .HasForeignKey("GoalVersionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_goal_current_goal_versions_goal_version_id");
+                });
+
+            modelBuilder.Entity("Sureshot.Domain.Goals.GoalDraft", b =>
+                {
+                    b.HasOne("Sureshot.Domain.Programme.Enrolment", null)
+                        .WithOne()
+                        .HasForeignKey("Sureshot.Domain.Goals.GoalDraft", "EnrolmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_drafts_enrolments_enrolment_id");
+                });
+
+            modelBuilder.Entity("Sureshot.Domain.Goals.GoalVersion", b =>
+                {
+                    b.HasOne("Sureshot.Domain.Programme.Enrolment", null)
+                        .WithMany()
+                        .HasForeignKey("EnrolmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_goal_versions_enrolments_enrolment_id");
                 });
 
             modelBuilder.Entity("Sureshot.Domain.Identity.AccessRequest", b =>
@@ -1136,6 +1919,23 @@ namespace Sureshot.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_enrolments_users_user_id");
 
                     b.Navigation("Cohort");
+                });
+
+            modelBuilder.Entity("Sureshot.Domain.Assessment.AssessmentAttempt", b =>
+                {
+                    b.Navigation("Answers");
+                });
+
+            modelBuilder.Entity("Sureshot.Domain.Assessment.AssessmentTemplate", b =>
+                {
+                    b.Navigation("Questions");
+
+                    b.Navigation("Sections");
+                });
+
+            modelBuilder.Entity("Sureshot.Domain.Assessment.Question", b =>
+                {
+                    b.Navigation("Options");
                 });
 
             modelBuilder.Entity("Sureshot.Domain.Identity.Role", b =>

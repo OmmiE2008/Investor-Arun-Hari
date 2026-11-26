@@ -2,7 +2,9 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Sureshot.Application.Assessment;
 using Sureshot.Application.Auth;
+using Sureshot.Application.Goals;
 using Sureshot.Application.Common;
 using Sureshot.Application.Platform;
 using Sureshot.Application.Programme;
@@ -18,7 +20,7 @@ public static class DependencyInjection
     {
         var cs = config.GetConnectionString("Main")
                  ?? throw new InvalidOperationException("ConnectionStrings:Main is not configured. Set ConnectionStrings__Main.");
-        services.AddDbContext<AppDbContext>(o => o.UseNpgsql(cs, npg => npg.MigrationsHistoryTable("__ef_migrations", "core")).UseSnakeCaseNamingConvention());
+        services.AddDbContext<AppDbContext>(o => o.UseNpgsql(cs, npg => npg.MigrationsHistoryTable("__ef_migrations", "core").UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)).UseSnakeCaseNamingConvention());
         services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
         services.AddDataProtection().SetApplicationName("sureshot-mdrt").PersistKeysToDbContext<AppDbContext>();
 
@@ -42,6 +44,11 @@ public static class DependencyInjection
         services.AddScoped<RoleService>();
         services.AddScoped<CohortService>();
         services.AddScoped<PlatformService>();
+        services.AddScoped<EnrolmentLookup>();
+        services.AddScoped<QuestionBankService>();
+        services.AddScoped<AssessmentService>();
+        services.AddScoped<AssessmentAdminService>();
+        services.AddScoped<GoalService>();
         services.AddScoped<Seeder>();
         return services;
     }

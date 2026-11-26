@@ -103,6 +103,7 @@ if (app.Environment.IsDevelopment()) app.MapOpenApi();
 app.MapPublic();
 app.MapAuth();
 app.MapAdmin();
+app.MapAssessmentAndGoals();
 
 if (config.GetValue("Database:MigrateOnStartup", false))
 {
