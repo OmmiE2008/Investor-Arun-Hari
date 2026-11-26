@@ -22,7 +22,7 @@ public static class AuthEndpoints
         auth.MapPost("/mfa/verify", (MfaVerifyRequest req, AuthService svc, CancellationToken ct) => svc.VerifyMfaAsync(req.MfaToken, req.Code, req.DeviceName, ct))
             .RequireRateLimiting("login");
         auth.MapPost("/refresh", (RefreshRequest req, AuthService svc, CancellationToken ct) => svc.RefreshAsync(req.RefreshToken, ct))
-            .RequireRateLimiting("login");
+            .RequireRateLimiting("refresh");
         auth.MapPost("/logout", async (RefreshRequest req, AuthService svc, CancellationToken ct) =>
         {
             await svc.LogoutAsync(req.RefreshToken, ct);

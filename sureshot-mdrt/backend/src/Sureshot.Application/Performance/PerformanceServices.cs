@@ -228,7 +228,7 @@ public class NoticeService(IAppDbContext db, ICurrentUser current, IClock clock,
         if (string.IsNullOrWhiteSpace(req.Reason) || req.Reason.Trim().Length < 10) throw AppException.Validation("notice.reason", "Describe the reason clearly.");
         var n = new Notice { AgentId = agent.Id, Kind = string.IsNullOrWhiteSpace(req.Kind) ? "Reminder" : req.Kind.Trim(), Reason = req.Reason.Trim(), IssuedBy = me, IssuedAt = clock.UtcNow };
         db.Notices.Add(n);
-        notifications.Notify(agent.Id, "notice", $"{n.Kind} from the programme team", n.Reason, "/me/notices");
+        notifications.Notify(agent.Id, "notice", $"{n.Kind} from the programme team", n.Reason, "/more/notices");
         audit.Record("notice.issued", "notice", n.Id, n.Reason, after: new { n.Kind, agent = agent.Id });
         await db.SaveChangesAsync(ct);
         return ToDto(n, agent.FullName);
@@ -278,7 +278,7 @@ public class NoticeService(IAppDbContext db, ICurrentUser current, IClock clock,
         if (n.IssuedBy == me) throw AppException.Forbidden("appeal.self_decision", "Someone other than the issuer must decide the appeal.");
         if (string.IsNullOrWhiteSpace(req.Decision)) throw AppException.Validation("reason.required", "Explain the decision.");
         n.Status = req.Uphold ? NoticeStatus.Upheld : NoticeStatus.Withdrawn; n.DecidedBy = me; n.Decision = req.Decision.Trim();
-        notifications.Notify(n.AgentId, "notice", req.Uphold ? "Appeal not accepted" : "Notice withdrawn", n.Decision, "/me/notices");
+        notifications.Notify(n.AgentId, "notice", req.Uphold ? "Appeal not accepted" : "Notice withdrawn", n.Decision, "/more/notices");
         audit.Record(req.Uphold ? "notice.upheld" : "notice.withdrawn", "notice", n.Id, req.Decision);
         await db.SaveChangesAsync(ct);
         return ToDto(n, agent.FullName);

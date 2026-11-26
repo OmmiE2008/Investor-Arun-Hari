@@ -5,6 +5,7 @@ import { ErrorBox, fieldErrors } from "@/components/ui";
 import { api } from "@/lib/api";
 import { can, useAdminMe } from "@/components/admin/context";
 import { Credential, CredentialsPanel } from "@/components/admin/credentials";
+import { Agent360Drawer } from "@/components/admin/agent360";
 
 type Agent = { id: string; fullName: string; mobile?: string; email?: string; loginId?: string; status: string; locale: string; cohortName?: string; lastLoginAt?: string; locked: boolean };
 type Cohort = { id: string; name: string; code: string };
@@ -21,6 +22,7 @@ export default function AgentsPage() {
   const [error, setError] = useState<unknown>(null);
   const [creds, setCreds] = useState<Credential[]>([]);
   const [showCreate, setShowCreate] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
   const manage = can(me, "users.manage");
 
   const load = useCallback(async () => {
@@ -70,20 +72,21 @@ export default function AgentsPage() {
         </select></label>}
         <button className="secondary">Search</button>
       </form>
-      <p className="muted">{total} agents</p>
+      <p className="muted">{total} agents · click a row for the full Agent 360 view</p>
+      {open && <Agent360Drawer agentId={open} onClose={() => setOpen(null)} />}
       <table>
         <thead><tr><th>Name</th><th>Sign-in</th><th>Cohort</th><th>Status</th><th>Language</th><th>Last sign-in</th>{manage && <th>Actions</th>}</tr></thead>
         <tbody>
           {items.map((a) => (
-            <tr key={a.id}>
-              <td>{a.fullName}</td>
+            <tr key={a.id} className="click" onClick={() => setOpen(a.id)}>
+              <td><strong>{a.fullName}</strong></td>
               <td>{a.mobile ?? a.email ?? a.loginId}</td>
               <td>{a.cohortName}</td>
               <td><span className={`badge ${a.status}`}>{a.status}</span>{a.locked && <> <span className="badge Suspended">Locked</span></>}</td>
               <td>{a.locale}</td>
               <td>{a.lastLoginAt ? new Date(a.lastLoginAt).toLocaleString("en-IN") : "Never"}</td>
               {manage && (
-                <td className="row">
+                <td className="row" onClick={(e) => e.stopPropagation()}>
                   {a.status !== "Deactivated" && <button className="secondary small" onClick={() => act(a, "reset")}>Reset password</button>}
                   {a.locked && <button className="secondary small" onClick={() => act(a, "unlock")}>Unlock</button>}
                   {(a.status === "Active" || a.status === "Invited") && <button className="secondary small" onClick={() => act(a, "suspend")}>Suspend</button>}

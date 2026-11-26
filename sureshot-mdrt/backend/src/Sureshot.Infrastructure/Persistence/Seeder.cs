@@ -70,13 +70,14 @@ public class Seeder(AppDbContext db, IPasswordService passwords, IConfiguration 
                 db.FeatureFlags.Add(new FeatureFlag { Key = key, Description = description, IsEnabled = key is "onboarding" or "access_requests", UpdatedAt = now });
         await db.SaveChangesAsync(ct);
 
-        if (!await db.TranslationStrings.AnyAsync(ct))
+        // Adds any UI string that does not exist yet; never overwrites an admin's edits. The first list to name a key wins.
+        var existingKeys = (await db.TranslationStrings.Select(t => t.Key + "|" + t.Locale).ToListAsync(ct)).ToHashSet();
+        foreach (var (key, (en, hi)) in SeedStrings.Onboarding.Concat(SeedStringsAgent.All))
         {
-            foreach (var (key, (en, hi)) in SeedStrings.Onboarding)
-            {
+            if (existingKeys.Add(key + "|en"))
                 db.TranslationStrings.Add(new TranslationString { Key = key, Locale = "en", Version = 1, Text = en, Status = TranslationStatus.Approved, UpdatedAt = now, ReviewedAt = now });
+            if (existingKeys.Add(key + "|hi"))
                 db.TranslationStrings.Add(new TranslationString { Key = key, Locale = "hi", Version = 1, Text = hi, Status = TranslationStatus.Approved, UpdatedAt = now, ReviewedAt = now });
-            }
         }
 
         if (!await db.ConsentDocuments.AnyAsync(ct))

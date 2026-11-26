@@ -168,7 +168,7 @@ public class MentorService(IAppDbContext db, ICurrentUser current, IClock clock,
         var q = new MentorQuery { AgentId = me, Category = req.Category.Trim(), Subject = req.Subject.Trim(), AssignedTo = assigned, CreatedAt = now, UpdatedAt = now };
         q.Messages.Add(new QueryMessage { QueryId = q.Id, AuthorId = me, Body = req.Body.Trim(), At = now });
         db.MentorQueries.Add(q);
-        if (assigned is { } staff) notifications.Notify(staff, "query", "New question from an agent", q.Subject, $"/admin/queries?id={q.Id}");
+        if (assigned is { } staff) notifications.Notify(staff, "query", "New question from an agent", q.Subject, $"/admin/mentoring");
         await db.SaveChangesAsync(ct);
         return await GetAsync(q.Id, ct);
     }
@@ -219,7 +219,7 @@ public class MentorService(IAppDbContext db, ICurrentUser current, IClock clock,
             q.AssignedTo ??= me;
             notifications.Notify(q.AgentId, "query", "Your mentor replied", q.Subject, "/mentor");
         }
-        else if (q.AssignedTo is { } staff) notifications.Notify(staff, "query", "Agent replied", q.Subject, $"/admin/queries?id={q.Id}");
+        else if (q.AssignedTo is { } staff) notifications.Notify(staff, "query", "Agent replied", q.Subject, $"/admin/mentoring");
         await db.SaveChangesAsync(ct);
         return await GetAsync(id, ct);
     }
@@ -279,7 +279,7 @@ public class MentorService(IAppDbContext db, ICurrentUser current, IClock clock,
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.BookedBy, me).SetProperty(x => x.Topic, topic), ct);
         if (rows == 0) throw AppException.Conflict("slot.taken", "Someone just booked that time. Pick another.");
         var slot = await db.MentorSlots.AsNoTracking().FirstAsync(s => s.Id == slotId, ct);
-        notifications.Notify(slot.MentorId, "slot", "Mentor call booked", $"{slot.StartsAt:dd MMM HH:mm} UTC" + (topic is null ? "" : $": {topic}"), "/admin/queries");
+        notifications.Notify(slot.MentorId, "slot", "Mentor call booked", $"{slot.StartsAt:dd MMM HH:mm} UTC" + (topic is null ? "" : $": {topic}"), "/admin/mentoring");
         await db.SaveChangesAsync(ct);
         return (await SlotsAsync(new List<MentorSlot> { slot }, me, ct)).Single();
     }
@@ -378,7 +378,7 @@ public class CommunityService(IAppDbContext db, ICurrentUser current, IClock clo
         p.Status = req.Approve ? PostStatus.Approved : PostStatus.Rejected;
         p.ModeratedBy = me; p.ModeratedAt = clock.UtcNow; p.ModerationNote = req.Note?.Trim();
         notifications.Notify(p.AuthorId, "community", req.Approve ? "Your post is live" : "Your post was not approved",
-            req.Approve ? "Your cohort can see it now." : req.Note!.Trim(), "/community");
+            req.Approve ? "Your cohort can see it now." : req.Note!.Trim(), "/mentor");
         audit.Record(req.Approve ? "post.approved" : "post.rejected", "post", p.Id, req.Note);
         await db.SaveChangesAsync(ct);
         return (await MapAsync(new List<Post> { p }, me, ct)).Single();

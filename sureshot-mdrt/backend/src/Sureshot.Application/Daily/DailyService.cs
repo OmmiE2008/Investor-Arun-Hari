@@ -318,7 +318,7 @@ public class DailyService(IAppDbContext db, ICurrentUser current, IClock clock, 
         l.Status = approve ? LeaveStatus.Approved : LeaveStatus.Rejected;
         l.DecidedBy = me; l.DecidedAt = clock.UtcNow; l.DecisionNote = note?.Trim();
         notifications.Notify(e.UserId, "leave", approve ? "Leave approved" : "Leave declined",
-            $"{l.From:d MMM} to {l.To:d MMM}" + (string.IsNullOrWhiteSpace(note) ? "" : $": {note}"), "/me/leave");
+            $"{l.From:d MMM} to {l.To:d MMM}" + (string.IsNullOrWhiteSpace(note) ? "" : $": {note}"), "/more/leave");
         audit.Record(approve ? "leave.approved" : "leave.rejected", "leave_request", l.Id, note);
         await db.SaveChangesAsync(ct);
         return ToDto(l, e.UserId, agent.FullName);

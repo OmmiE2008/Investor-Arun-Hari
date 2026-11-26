@@ -2,7 +2,9 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using System.Net;
 using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Sureshot.Api.Endpoints;
@@ -52,6 +54,15 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
     });
 builder.Services.AddAuthorization();
 
+// The web app reaches the API through its own server, so every request arrives from that server's address.
+// Trust its X-Forwarded-For (loopback by default, more via Proxy:KnownProxies) so limits apply per real client.
+builder.Services.Configure<ForwardedHeadersOptions>(o =>
+{
+    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    foreach (var ip in config.GetSection("Proxy:KnownProxies").Get<string[]>() ?? [])
+        if (IPAddress.TryParse(ip, out var addr)) o.KnownProxies.Add(addr);
+});
+
 var rateLimitsOn = config.GetValue("RateLimits:Enabled", true);
 builder.Services.AddRateLimiter(o =>
 {
@@ -59,6 +70,10 @@ builder.Services.AddRateLimiter(o =>
     o.AddPolicy("login", ctx => !rateLimitsOn ? RateLimitPartition.GetNoLimiter("off") :
         RateLimitPartition.GetFixedWindowLimiter(ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
             _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
+    // Refresh needs a valid secret token, so it gets a looser limit than password sign-in.
+    o.AddPolicy("refresh", ctx => !rateLimitsOn ? RateLimitPartition.GetNoLimiter("off") :
+        RateLimitPartition.GetFixedWindowLimiter(ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = 120, Window = TimeSpan.FromMinutes(1) }));
     o.AddPolicy("public-form", ctx => !rateLimitsOn ? RateLimitPartition.GetNoLimiter("off") :
         RateLimitPartition.GetFixedWindowLimiter(ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
             _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(10) }));
@@ -68,6 +83,7 @@ var origins = config.GetSection("Cors:Origins").Get<string[]>() ?? Array.Empty<s
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod()));
 
 var app = builder.Build();
+app.UseForwardedHeaders();
 
 app.UseExceptionHandler(e => e.Run(async ctx =>
 {

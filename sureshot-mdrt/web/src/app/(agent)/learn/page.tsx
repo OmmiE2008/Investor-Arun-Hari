@@ -1,0 +1,114 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { ErrorBox } from "@/components/ui";
+import { Skeleton, useAgent, useLoad } from "@/components/agent/shell";
+import { api } from "@/lib/api";
+import { useI18n } from "@/lib/i18n";
+
+type Course = { id: string; title: string; description: string; lessons: number; completed: number; recommended: boolean };
+type Content = { id: string; title: string; kind: string; url?: string; body: string; tags: string[] };
+type CoachAnswer = { found: boolean; answer: string; sources: { kind: string; id: string; title: string }[]; suggestions: string[] };
+
+export default function LearnPage() {
+  const { t } = useI18n();
+  const { on } = useAgent();
+  return (
+    <div className="stack">
+      {on("ai_coach") && <Coach />}
+      {on("academy") && <Courses />}
+      {on("content_library") && <Library />}
+      {!on("ai_coach") && !on("academy") && !on("content_library") && <div className="empty">{t("common.off_module")}</div>}
+    </div>
+  );
+}
+
+function Coach() {
+  const { t } = useI18n();
+  const { on, toast } = useAgent();
+  const [q, setQ] = useState("");
+  const [a, setA] = useState<CoachAnswer | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  async function ask(e: React.FormEvent) {
+    e.preventDefault();
+    if (!q.trim()) return;
+    setBusy(true);
+    try { setA(await api<CoachAnswer>("/v1/coach/ask", { method: "POST", json: { question: q } })); setError(null); } catch (err) { setError(err); } finally { setBusy(false); }
+  }
+  return (
+    <section className="card stack">
+      <form onSubmit={ask} className="stack" style={{ gap: 8 }}>
+        <label>✨ {t("learn.coach")}<input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("learn.coach_hint")} /></label>
+        <button disabled={busy || !q.trim()}>{t("learn.coach")}</button>
+      </form>
+      <ErrorBox error={error} />
+      {a && (
+        <div className="stack" style={{ gap: 8 }}>
+          <div className="bubble" style={{ maxWidth: "100%" }}>{a.answer}</div>
+          {a.sources.length > 0 && <div className="muted" style={{ fontSize: "0.85rem" }}>{t("learn.coach_sources")} {a.sources.map((s) => s.title).join(" · ")}</div>}
+          {!a.found && on("mentorship") && (
+            <button className="secondary" onClick={async () => {
+              await api("/v1/mentor/queries", { method: "POST", json: { category: "Coach", subject: q.slice(0, 80), body: q } });
+              toast(t("common.saved"));
+              setA(null); setQ("");
+            }}>{t("learn.ask_mentor")}</button>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Courses() {
+  const { t } = useI18n();
+  const { data } = useLoad<Course[]>("/v1/academy/courses");
+  if (!data) return <Skeleton h={70} n={2} />;
+  return (
+    <>
+      <div className="eyebrow">{t("learn.courses")}</div>
+      <div className="list">
+        {data.map((c) => (
+          <Link key={c.id} href={`/learn/course/${c.id}`} className="list-row">
+            <div className="ring" style={{ ["--p" as string]: c.lessons ? Math.round((100 * c.completed) / c.lessons) : 0 }}><span>{c.completed}/{c.lessons}</span></div>
+            <div className="grow">
+              <div style={{ fontWeight: 700 }}>{c.title}</div>
+              <div className="sub">{c.recommended && <span className="chip amber" style={{ marginRight: 6 }}>{t("learn.recommended")}</span>}{t("learn.lessons", { done: c.completed, total: c.lessons })}</div>
+            </div>
+            <span aria-hidden>›</span>
+          </Link>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function Library() {
+  const { t } = useI18n();
+  const [search, setSearch] = useState("");
+  const { data, reload } = useLoad<Content[]>(`/v1/library?search=${encodeURIComponent(search)}`);
+  const [open, setOpen] = useState<string | null>(null);
+  return (
+    <>
+      <div className="eyebrow">{t("learn.library")}</div>
+      <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => e.key === "Enter" && reload()} placeholder={t("learn.search")} />
+      <div className="list">
+        {(data ?? []).map((c) => (
+          <div key={c.id} style={{ flexDirection: "column", alignItems: "stretch" }}>
+            <button className="secondary" style={{ border: "none", justifyContent: "space-between", padding: 0, background: "none" }} onClick={() => setOpen(open === c.id ? null : c.id)}>
+              <span style={{ textAlign: "left" }}>{c.title}<br /><span className="sub">{c.kind} {c.tags.map((g) => `#${g}`).join(" ")}</span></span>
+              <span aria-hidden>{open === c.id ? "−" : "+"}</span>
+            </button>
+            {open === c.id && (
+              <div className="stack" style={{ gap: 8, marginTop: 8 }}>
+                {c.body && <div className="lesson-body">{c.body}</div>}
+                {c.url && <a className="button secondary" href={c.url} target="_blank" rel="noopener noreferrer">{t("learn.open")} ↗</a>}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}

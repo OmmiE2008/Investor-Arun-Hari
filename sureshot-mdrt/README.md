@@ -65,5 +65,6 @@ Each API test run creates and drops its own database.
 | Allowed web origins | `Cors__Origins__0` | Only if the web app calls the API directly |
 | Migrate on start | `Database__MigrateOnStartup` | `true` in Development |
 | API address for the web app | `SURESHOT_API_URL` | Server-side only |
+| Web server address, if not on the same machine | `Proxy__KnownProxies__0` | Lets sign-in limits count each real client, not the web server |
 
 Hosting, domain and app-store accounts are created by the Super Admin; nothing here deploys anywhere.
