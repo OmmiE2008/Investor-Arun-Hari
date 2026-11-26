@@ -34,6 +34,7 @@ public class TestApp : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("ConnectionStrings:Main", ConnectionString);
         builder.UseSetting("Jwt:SigningKey", Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
         builder.UseSetting("RateLimits:Enabled", "false");
+        builder.UseSetting("Workers:Enabled", "false");
         builder.UseSetting("Database:MigrateOnStartup", "true");
         builder.UseSetting("Seed:DemoCohort", "false");
         builder.UseSetting("Bootstrap:SuperAdminEmail", OwnerEmail);
@@ -150,6 +151,34 @@ public class TestApp : WebApplicationFactory<Program>, IAsyncLifetime
         }
         finally { _bankLock.Release(); }
     }
+
+    private bool _modulesOn;
+
+    /// <summary>Switches every module on (they ship switched off).</summary>
+    public async Task EnableAllModulesAsync()
+    {
+        if (_modulesOn) return;
+        var owner = await OwnerAsync();
+        foreach (var flag in Sureshot.Infrastructure.Persistence.Seeder.Modules.Select(m => m.Key))
+            await owner.Client.PutAsJsonAsync($"/v1/admin/feature-flags/{flag}", new { enabled = true, reason = "tests" });
+        _modulesOn = true;
+    }
+
+    /// <summary>A cohort that started some days ago (in India time), with an onboarded agent in it.</summary>
+    public async Task<(Guid CohortId, Session Agent, Guid AgentId)> RunningCohortAgentAsync(int startedDaysAgo = 5)
+    {
+        await EnableAllModulesAsync();
+        var owner = await OwnerAsync();
+        var ist = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("Asia/Kolkata"));
+        var day1 = DateOnly.FromDateTime(ist.DateTime).AddDays(-startedDaysAgo);
+        var code = "R" + Guid.NewGuid().ToString("N")[..6].ToUpper();
+        var res = await owner.Client.PostAsJsonAsync("/v1/admin/cohorts", new { code, name = "Running " + code, day1Date = day1.ToString("yyyy-MM-dd"), day1Time = "09:00:00" });
+        var cohortId = Guid.Parse((await Session.ReadAsync(res, HttpStatusCode.OK))["id"]!.GetValue<string>());
+        var (agent, id) = await OnboardedAgentAsync(cohortId);
+        return (cohortId, agent, id);
+    }
+
+    public static DateOnly TodayIst() => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("Asia/Kolkata")).DateTime);
 
     /// <summary>An agent who has finished onboarding.</summary>
     public async Task<(Session Session, Guid Id)> OnboardedAgentAsync(Guid cohortId)

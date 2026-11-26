@@ -21,6 +21,18 @@ public static class Permissions
     public const string GoalsView = "goals.view";
     public const string GoalsConfigure = "goals.configure";
     public const string GoalsResetApprove = "goals.reset.approve";
+    public const string DailyView = "daily.view";
+    public const string CalendarManage = "calendar.manage";
+    public const string LeaveApprove = "leave.approve";
+    public const string NotifySend = "notify.send";
+    public const string AcademyManage = "academy.manage";
+    public const string MentorshipRespond = "mentorship.respond";
+    public const string CommunityModerate = "community.moderate";
+    public const string ContentManage = "content.manage";
+    public const string CompetitionsManage = "competitions.manage";
+    public const string BusinessVerify = "business.verify";
+    public const string NoticesManage = "notices.manage";
+    public const string ReportsView = "reports.view";
 
     public static readonly IReadOnlyList<string> All = new[]
     {
@@ -28,6 +40,8 @@ public static class Permissions
         CohortsView, CohortsManage, SettingsManage, FlagsManage, TranslationsManage,
         ConsentManage, AuditView, AssessmentConfigure, AssessmentView, AssessmentReopen,
         GoalsView, GoalsConfigure, GoalsResetApprove,
+        DailyView, CalendarManage, LeaveApprove, NotifySend, AcademyManage, MentorshipRespond, CommunityModerate,
+        ContentManage, CompetitionsManage, BusinessVerify, NoticesManage, ReportsView,
     };
 
     /// <summary>Permissions whose holders must use MFA (approve, export or configure).</summary>
@@ -35,5 +49,7 @@ public static class Permissions
     {
         UsersApprove, UsersManage, RolesManage, CohortsManage, SettingsManage, FlagsManage,
         TranslationsManage, ConsentManage, AssessmentConfigure, AssessmentReopen, GoalsConfigure, GoalsResetApprove,
+        CalendarManage, LeaveApprove, NotifySend, AcademyManage, CommunityModerate, ContentManage, CompetitionsManage,
+        BusinessVerify, NoticesManage,
     };
 }

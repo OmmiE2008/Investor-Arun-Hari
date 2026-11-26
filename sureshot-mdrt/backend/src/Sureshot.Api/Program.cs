@@ -22,6 +22,7 @@ builder.Services.AddScoped<HttpCurrentUser>();
 builder.Services.AddScoped<ICurrentUser>(sp => sp.GetRequiredService<HttpCurrentUser>());
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
+if (config.GetValue("Workers:Enabled", true)) builder.Services.AddHostedService<ReminderWorker>();
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
@@ -104,6 +105,7 @@ app.MapPublic();
 app.MapAuth();
 app.MapAdmin();
 app.MapAssessmentAndGoals();
+app.MapProgramme();
 
 if (config.GetValue("Database:MigrateOnStartup", false))
 {

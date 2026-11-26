@@ -14,6 +14,13 @@ public class SettingsService(IAppDbContext db)
         ["auth.refresh_token_days"] = ("30", "Days a device stays signed in without use."),
         ["import.max_rows"] = ("2000", "Maximum rows in one bulk import file."),
         ["programme.default_length_days"] = ("365", "Default programme length for new cohorts."),
+        ["daily.working_days_per_week"] = ("6", "Working days per week, used to turn weekly goals into daily targets."),
+        ["daily.reminder_minutes_before_cutoff"] = ("120", "When to remind agents who have not reported today."),
+        ["leave.max_days_per_year"] = ("24", "Leave days an agent can take in the programme year."),
+        ["leave.max_days_per_request"] = ("14", "Longest single leave request."),
+        ["discipline.reporting_weight"] = ("60", "Share of the discipline score from reporting on time (the rest is activity against target)."),
+        ["mdrt.target_premium"] = ("0", "First-year premium needed for MDRT in the programme year. 0 = not set yet (decision D-05)."),
+        ["community.max_post_length"] = ("1000", "Longest community post."),
     };
 
     public async Task<int> GetIntAsync(string key, CancellationToken ct = default)

@@ -22,3 +22,10 @@ public class AppException : Exception
     public static AppException Conflict(string code, string message, object? details = null) => new(409, code, message, details);
     public static AppException Locked(string message) => new(423, "auth.locked", message);
 }
+
+public static class Links
+{
+    /// <summary>Empty, or an absolute http(s) URL. Blocks javascript: and other schemes in admin-entered links.</summary>
+    public static bool IsSafe(string? url) =>
+        string.IsNullOrWhiteSpace(url) || (Uri.TryCreate(url.Trim(), UriKind.Absolute, out var u) && u.Scheme is "https" or "http");
+}

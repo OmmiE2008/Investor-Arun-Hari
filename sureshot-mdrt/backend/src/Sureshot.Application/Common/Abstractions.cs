@@ -1,6 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Sureshot.Domain.Assessment;
+using Sureshot.Domain.Daily;
+using Sureshot.Domain.Learning;
+using Sureshot.Domain.Performance;
 using Sureshot.Domain.Goals;
 using Sureshot.Domain.Identity;
 using Sureshot.Domain.Platform;
@@ -44,6 +47,23 @@ public interface IAppDbContext
     DbSet<GoalVersion> GoalVersions { get; }
     DbSet<GoalCurrent> GoalCurrents { get; }
     DbSet<GoalResetRequest> GoalResetRequests { get; }
+    DbSet<DailyReport> DailyReports { get; }
+    DbSet<ProgrammeEvent> ProgrammeEvents { get; }
+    DbSet<EventAttendance> EventAttendances { get; }
+    DbSet<LeaveRequest> LeaveRequests { get; }
+    DbSet<Notification> Notifications { get; }
+    DbSet<Course> Courses { get; }
+    DbSet<Lesson> Lessons { get; }
+    DbSet<LessonProgress> LessonProgress { get; }
+    DbSet<MentorQuery> MentorQueries { get; }
+    DbSet<QueryMessage> QueryMessages { get; }
+    DbSet<MentorSlot> MentorSlots { get; }
+    DbSet<Post> Posts { get; }
+    DbSet<PostCheer> PostCheers { get; }
+    DbSet<ContentItem> ContentItems { get; }
+    DbSet<BusinessEntry> BusinessEntries { get; }
+    DbSet<Competition> Competitions { get; }
+    DbSet<Notice> Notices { get; }
 
     DatabaseFacade Database { get; }
     Task<int> SaveChangesAsync(CancellationToken ct = default);

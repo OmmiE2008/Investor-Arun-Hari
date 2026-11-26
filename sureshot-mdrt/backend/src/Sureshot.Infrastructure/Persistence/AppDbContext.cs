@@ -2,6 +2,9 @@ using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Sureshot.Application.Common;
 using Sureshot.Domain.Assessment;
+using Sureshot.Domain.Daily;
+using Sureshot.Domain.Learning;
+using Sureshot.Domain.Performance;
 using Sureshot.Domain.Goals;
 using Sureshot.Domain.Identity;
 using Sureshot.Domain.Platform;
@@ -46,6 +49,23 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<GoalVersion> GoalVersions => Set<GoalVersion>();
     public DbSet<GoalCurrent> GoalCurrents => Set<GoalCurrent>();
     public DbSet<GoalResetRequest> GoalResetRequests => Set<GoalResetRequest>();
+    public DbSet<DailyReport> DailyReports => Set<DailyReport>();
+    public DbSet<ProgrammeEvent> ProgrammeEvents => Set<ProgrammeEvent>();
+    public DbSet<EventAttendance> EventAttendances => Set<EventAttendance>();
+    public DbSet<LeaveRequest> LeaveRequests => Set<LeaveRequest>();
+    public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<Course> Courses => Set<Course>();
+    public DbSet<Lesson> Lessons => Set<Lesson>();
+    public DbSet<LessonProgress> LessonProgress => Set<LessonProgress>();
+    public DbSet<MentorQuery> MentorQueries => Set<MentorQuery>();
+    public DbSet<QueryMessage> QueryMessages => Set<QueryMessage>();
+    public DbSet<MentorSlot> MentorSlots => Set<MentorSlot>();
+    public DbSet<Post> Posts => Set<Post>();
+    public DbSet<PostCheer> PostCheers => Set<PostCheer>();
+    public DbSet<ContentItem> ContentItems => Set<ContentItem>();
+    public DbSet<BusinessEntry> BusinessEntries => Set<BusinessEntry>();
+    public DbSet<Competition> Competitions => Set<Competition>();
+    public DbSet<Notice> Notices => Set<Notice>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -194,6 +214,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
         ConfigureAssessment(b);
         ConfigureGoals(b);
+        ConfigureLater(b);
 
         // Ids are created in code (UUID v7), so a new child added through a navigation is inserted, not updated.
         foreach (var et in b.Model.GetEntityTypes().Where(t => typeof(Sureshot.Domain.Entity).IsAssignableFrom(t.ClrType)))
@@ -266,6 +287,65 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.Baseline).HasJson();
         });
         b.Entity<CoachingRule>(e => e.ToTable("coaching_rules", s));
+    }
+
+    private static void ConfigureLater(ModelBuilder b)
+    {
+        b.Entity<DailyReport>(e =>
+        {
+            e.ToTable("daily_reports", "daily");
+            e.HasIndex(x => new { x.EnrolmentId, x.Date }).IsUnique();
+            e.Property(x => x.Values).HasJson();
+            e.HasOne<Enrolment>().WithMany().HasForeignKey(x => x.EnrolmentId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<ProgrammeEvent>(e =>
+        {
+            e.ToTable("events", "daily");
+            e.HasIndex(x => new { x.CohortId, x.Date });
+            e.Property(x => x.TitleI18n).HasJson();
+        });
+        b.Entity<EventAttendance>(e => { e.ToTable("event_attendance", "daily"); e.HasKey(x => new { x.EventId, x.UserId }); });
+        b.Entity<LeaveRequest>(e =>
+        {
+            e.ToTable("leave_requests", "daily");
+            e.HasIndex(x => new { x.EnrolmentId, x.From });
+            e.Ignore(x => x.Days);
+            e.ToTable(t => t.HasCheckConstraint("ck_leave_dates", "\"to\" >= \"from\""));
+        });
+        b.Entity<Notification>(e =>
+        {
+            e.ToTable("notifications", "core");
+            e.HasIndex(x => new { x.UserId, x.CreatedAt });
+            e.HasIndex(x => new { x.UserId, x.DedupKey }).IsUnique().HasFilter("dedup_key IS NOT NULL");
+        });
+        b.Entity<Course>(e =>
+        {
+            e.ToTable("courses", "learning");
+            e.Property(x => x.TitleI18n).HasJson();
+            e.HasMany(x => x.Lessons).WithOne().HasForeignKey(x => x.CourseId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<Lesson>(e => { e.ToTable("lessons", "learning"); e.Property(x => x.Quiz).HasJson(); });
+        b.Entity<LessonProgress>(e => { e.ToTable("lesson_progress", "learning"); e.HasKey(x => new { x.UserId, x.LessonId }); });
+        b.Entity<MentorQuery>(e =>
+        {
+            e.ToTable("queries", "learning");
+            e.HasIndex(x => new { x.AgentId, x.Status });
+            e.HasMany(x => x.Messages).WithOne().HasForeignKey(x => x.QueryId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<QueryMessage>(e => e.ToTable("query_messages", "learning"));
+        b.Entity<MentorSlot>(e => { e.ToTable("mentor_slots", "learning"); e.HasIndex(x => new { x.MentorId, x.StartsAt }).IsUnique(); });
+        b.Entity<Post>(e => { e.ToTable("posts", "community"); e.HasIndex(x => new { x.CohortId, x.Status, x.CreatedAt }); });
+        b.Entity<PostCheer>(e => { e.ToTable("post_cheers", "community"); e.HasKey(x => new { x.PostId, x.UserId }); });
+        b.Entity<ContentItem>(e => { e.ToTable("content_items", "learning"); e.Property(x => x.Tags).HasJson(); });
+        b.Entity<BusinessEntry>(e =>
+        {
+            e.ToTable("business_entries", "performance");
+            e.HasIndex(x => x.PolicyNumber).IsUnique().HasFilter("status <> 2").HasDatabaseName("ux_business_policy_live");
+            e.HasIndex(x => new { x.EnrolmentId, x.Date });
+            e.HasOne<Enrolment>().WithMany().HasForeignKey(x => x.EnrolmentId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<Competition>(e => e.ToTable("competitions", "performance"));
+        b.Entity<Notice>(e => { e.ToTable("notices", "performance"); e.HasIndex(x => x.AgentId); });
     }
 
     private static void ConfigureGoals(ModelBuilder b)
