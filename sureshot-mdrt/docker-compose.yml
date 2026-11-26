@@ -1,0 +1,15 @@
+# Local development only: PostgreSQL and Redis. Passwords here are for a throwaway local container.
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: sureshot_dev
+      POSTGRES_USER: sureshot
+      POSTGRES_PASSWORD: devonly
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+  redis:
+    image: redis:7
+    ports: ["6379:6379"]
+volumes:
+  pgdata: {}

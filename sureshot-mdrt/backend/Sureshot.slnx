@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Sureshot.Api/Sureshot.Api.csproj" />
+    <Project Path="src/Sureshot.Application/Sureshot.Application.csproj" />
+    <Project Path="src/Sureshot.Domain/Sureshot.Domain.csproj" />
+    <Project Path="src/Sureshot.Infrastructure/Sureshot.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Sureshot.Tests/Sureshot.Tests.csproj" />
+  </Folder>
+</Solution>

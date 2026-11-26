@@ -1,0 +1,85 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Sureshot.Domain.Identity;
+using Sureshot.Domain.Platform;
+using Sureshot.Domain.Programme;
+
+namespace Sureshot.Application.Common;
+
+public interface IAppDbContext
+{
+    DbSet<User> Users { get; }
+    DbSet<Role> Roles { get; }
+    DbSet<RolePermission> RolePermissions { get; }
+    DbSet<UserRole> UserRoles { get; }
+    DbSet<AgentAssignment> AgentAssignments { get; }
+    DbSet<AgentProfile> AgentProfiles { get; }
+    DbSet<RefreshToken> RefreshTokens { get; }
+    DbSet<LoginEvent> LoginEvents { get; }
+    DbSet<AccessRequest> AccessRequests { get; }
+    DbSet<Cohort> Cohorts { get; }
+    DbSet<Enrolment> Enrolments { get; }
+    DbSet<AuditLog> AuditLogs { get; }
+    DbSet<Language> Languages { get; }
+    DbSet<TranslationString> TranslationStrings { get; }
+    DbSet<FeatureFlag> FeatureFlags { get; }
+    DbSet<SystemSetting> SystemSettings { get; }
+    DbSet<OutboxEmail> OutboxEmails { get; }
+    DbSet<ConsentDocument> ConsentDocuments { get; }
+    DbSet<ConsentAcceptance> ConsentAcceptances { get; }
+
+    DatabaseFacade Database { get; }
+    Task<int> SaveChangesAsync(CancellationToken ct = default);
+}
+
+public interface IClock
+{
+    DateTimeOffset UtcNow { get; }
+}
+
+public sealed class SystemClock : IClock
+{
+    public DateTimeOffset UtcNow => DateTimeOffset.UtcNow;
+}
+
+/// <summary>The signed-in caller, resolved from the access token.</summary>
+public interface ICurrentUser
+{
+    Guid? UserId { get; }
+    bool MfaVerified { get; }
+    string? IpAddress { get; }
+    Guid RequireUserId() => UserId ?? throw AppException.Unauthorized();
+}
+
+public interface IPasswordService
+{
+    string Hash(string password);
+    bool Verify(string hash, string password);
+    /// <summary>Readable random password for admin-issued temporary credentials.</summary>
+    string GenerateTemporary();
+}
+
+public interface ISecretProtector
+{
+    string Protect(string plaintext);
+    string Unprotect(string protectedText);
+}
+
+public interface ITotpService
+{
+    string GenerateSecret();
+    bool Verify(string base32Secret, string code, DateTimeOffset now);
+    string BuildOtpAuthUri(string base32Secret, string accountName);
+}
+
+public record IssuedTokens(string AccessToken, DateTimeOffset AccessTokenExpiresAt, string RefreshToken, DateTimeOffset RefreshTokenExpiresAt);
+
+public interface ITokenService
+{
+    string CreateAccessToken(User user, bool mfaVerified, Guid sessionFamilyId, out DateTimeOffset expiresAt);
+    /// <summary>Short-lived token proving the password step passed, exchanged for a session after the authenticator code.</summary>
+    string CreateMfaChallengeToken(Guid userId);
+    Guid? ValidateMfaChallengeToken(string token);
+    string GenerateRefreshToken();
+    string HashRefreshToken(string token);
+}

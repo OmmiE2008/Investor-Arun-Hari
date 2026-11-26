@@ -1,0 +1,188 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+using Sureshot.Infrastructure.Persistence;
+using Sureshot.Infrastructure.Security;
+
+namespace Sureshot.Tests;
+
+/// <summary>
+/// Runs the real API against a throwaway PostgreSQL database.
+/// Set SURESHOT_TEST_DB to a server connection string (without Database=) to point at another server.
+/// </summary>
+public class TestApp : WebApplicationFactory<Program>, IAsyncLifetime
+{
+    public const string OwnerEmail = "owner@test.local";
+    public const string OwnerTempPassword = "Owner-Temp-9xQ";
+    public const string OwnerPassword = "Owner-Real-Pass-7";
+
+    private readonly string _dbName = "sureshot_test_" + Guid.NewGuid().ToString("N")[..12];
+    private string ServerCs => Environment.GetEnvironmentVariable("SURESHOT_TEST_DB") ?? "Host=localhost;Username=sureshot;Password=devonly";
+    public string ConnectionString => $"{ServerCs};Database={_dbName}";
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseEnvironment("Testing");
+        builder.UseSetting("ConnectionStrings:Main", ConnectionString);
+        builder.UseSetting("Jwt:SigningKey", Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
+        builder.UseSetting("RateLimits:Enabled", "false");
+        builder.UseSetting("Database:MigrateOnStartup", "true");
+        builder.UseSetting("Seed:DemoCohort", "false");
+        builder.UseSetting("Bootstrap:SuperAdminEmail", OwnerEmail);
+        builder.UseSetting("Bootstrap:SuperAdminPassword", OwnerTempPassword);
+        builder.UseSetting("Bootstrap:SuperAdminName", "Test Owner");
+    }
+
+    public Task InitializeAsync()
+    {
+        _ = Server; // starts the host, which migrates and seeds
+        return Task.CompletedTask;
+    }
+
+    public new async Task DisposeAsync()
+    {
+        await base.DisposeAsync();
+        NpgsqlConnection.ClearAllPools();
+        await using var conn = new NpgsqlConnection(ServerCs + ";Database=postgres");
+        await conn.OpenAsync();
+        await using var cmd = new NpgsqlCommand($"DROP DATABASE IF EXISTS \"{_dbName}\" WITH (FORCE)", conn);
+        await cmd.ExecuteNonQueryAsync();
+    }
+
+    public AppDbContext Db()
+    {
+        var scope = Services.CreateScope();
+        return scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    }
+
+    private Session? _owner;
+
+    /// <summary>The bootstrap Super Admin, fully onboarded (own password, authenticator, consent).</summary>
+    public async Task<Session> OwnerAsync()
+    {
+        if (_owner is not null) return _owner;
+        var s = await LoginAsync(OwnerEmail, OwnerTempPassword);
+        await s.ChangePasswordAsync(OwnerTempPassword, OwnerPassword);
+        Assert.Equal("mfa_setup", s.NextStep);
+        await s.EnableMfaAsync();
+        Assert.Equal("consent", s.NextStep);
+        await s.AcceptRequiredConsentsAsync();
+        _owner = s;
+        return s;
+    }
+
+    public async Task<Session> LoginAsync(string identifier, string password, string? mfaSecret = null)
+    {
+        var client = CreateClient();
+        var res = await client.PostAsJsonAsync("/v1/auth/login", new { identifier, password });
+        var body = await Session.ReadAsync(res, HttpStatusCode.OK);
+        var session = new Session(client) { MfaSecret = mfaSecret };
+        if (body["status"]!.GetValue<string>() == "mfa_required")
+        {
+            var code = Totp(mfaSecret ?? throw new InvalidOperationException("MFA secret needed"));
+            res = await client.PostAsJsonAsync("/v1/auth/mfa/verify", new { mfaToken = body["mfaToken"]!.GetValue<string>(), code });
+            body = await Session.ReadAsync(res, HttpStatusCode.OK);
+        }
+        session.Apply(body);
+        return session;
+    }
+
+    public static string Totp(string secret) => TotpService.Compute(TotpService.FromBase32(secret), DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 30);
+
+    /// <summary>Creates a cohort as the owner and returns its id and code.</summary>
+    public async Task<(Guid Id, string Code, string InviteCode)> CreateCohortAsync(string? code = null)
+    {
+        var owner = await OwnerAsync();
+        code ??= "C" + Guid.NewGuid().ToString("N")[..6].ToUpper();
+        var res = await owner.Client.PostAsJsonAsync("/v1/admin/cohorts", new { code, name = "Cohort " + code, day1Date = "2027-01-11", day1Time = "09:00:00" });
+        var body = await Session.ReadAsync(res, HttpStatusCode.OK);
+        return (Guid.Parse(body["id"]!.GetValue<string>()), code, body["inviteCode"]!.GetValue<string>());
+    }
+
+    private static int _mobileSeq = 1000;
+    public static string NewMobile() => "98" + Interlocked.Increment(ref _mobileSeq).ToString("D8");
+
+    /// <summary>Creates an agent as the owner and returns id, mobile and temporary password.</summary>
+    public async Task<(Guid Id, string Mobile, string TempPassword)> CreateAgentAsync(Guid cohortId)
+    {
+        var owner = await OwnerAsync();
+        var mobile = NewMobile();
+        var res = await owner.Client.PostAsJsonAsync("/v1/admin/agents", new { fullName = "Agent " + mobile, mobile, cohortId });
+        var body = await Session.ReadAsync(res, HttpStatusCode.OK);
+        return (Guid.Parse(body["userId"]!.GetValue<string>()), mobile, body["temporaryPassword"]!.GetValue<string>());
+    }
+
+    /// <summary>An agent who has finished onboarding.</summary>
+    public async Task<(Session Session, Guid Id)> OnboardedAgentAsync(Guid cohortId)
+    {
+        var (id, mobile, temp) = await CreateAgentAsync(cohortId);
+        var s = await LoginAsync(mobile, temp);
+        await s.ChangePasswordAsync(temp, "Agent-Pass-" + mobile[^4..]);
+        await s.AcceptRequiredConsentsAsync();
+        var res = await s.Client.PatchAsJsonAsync("/v1/me/profile", new { city = "Pune", agencyCode = "LIC123" });
+        await Session.ReadAsync(res, HttpStatusCode.OK);
+        return (s, id);
+    }
+}
+
+public class Session(HttpClient client)
+{
+    public HttpClient Client { get; } = client;
+    public string? AccessToken { get; private set; }
+    public string? RefreshToken { get; private set; }
+    public string? NextStep { get; private set; }
+    public string? MfaSecret { get; set; }
+
+    public void Apply(JsonNode body)
+    {
+        AccessToken = body["accessToken"]!.GetValue<string>();
+        RefreshToken = body["refreshToken"]!.GetValue<string>();
+        NextStep = body["nextStep"]?.GetValue<string>();
+        Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", AccessToken);
+    }
+
+    public async Task ChangePasswordAsync(string current, string next)
+    {
+        var res = await Client.PostAsJsonAsync("/v1/auth/password/change", new { currentPassword = current, newPassword = next });
+        Apply(await ReadAsync(res, HttpStatusCode.OK));
+    }
+
+    public async Task EnableMfaAsync()
+    {
+        var res = await Client.PostAsync("/v1/auth/mfa/setup", null);
+        var setup = await ReadAsync(res, HttpStatusCode.OK);
+        MfaSecret = setup["secret"]!.GetValue<string>();
+        res = await Client.PostAsJsonAsync("/v1/auth/mfa/enable", new { code = TestApp.Totp(MfaSecret) });
+        Apply(await ReadAsync(res, HttpStatusCode.OK));
+    }
+
+    public async Task AcceptRequiredConsentsAsync()
+    {
+        var docs = (await ReadAsync(await Client.GetAsync("/v1/consents/current?locale=en"), HttpStatusCode.OK)).AsArray();
+        var decisions = docs.Select(d => new { documentKey = d!["documentKey"]!.GetValue<string>(), version = d["version"]!.GetValue<int>(), accepted = true });
+        var res = await Client.PostAsJsonAsync("/v1/consents", decisions);
+        Assert.Equal(HttpStatusCode.NoContent, res.StatusCode);
+        var me = await ReadAsync(await Client.GetAsync("/v1/me"), HttpStatusCode.OK);
+        NextStep = me["nextStep"]!.GetValue<string>();
+    }
+
+    public async Task<JsonNode> GetJsonAsync(string url, HttpStatusCode expected = HttpStatusCode.OK) => await ReadAsync(await Client.GetAsync(url), expected);
+
+    public static async Task<JsonNode> ReadAsync(HttpResponseMessage res, HttpStatusCode expected)
+    {
+        var text = await res.Content.ReadAsStringAsync();
+        Assert.True(res.StatusCode == expected, $"Expected {(int)expected} but got {(int)res.StatusCode}: {text}");
+        return string.IsNullOrEmpty(text) ? new JsonObject() : JsonNode.Parse(text)!;
+    }
+}
+
+[CollectionDefinition("api")]
+public class ApiCollection : ICollectionFixture<TestApp>;
