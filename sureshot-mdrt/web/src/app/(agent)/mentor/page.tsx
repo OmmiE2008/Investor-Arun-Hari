@@ -5,6 +5,9 @@ import { ErrorBox } from "@/components/ui";
 import { fmtDate, Sheet, Skeleton, useAgent, useLoad } from "@/components/agent/shell";
 import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
+import { IconSeg } from "@/components/icons";
+
+const ICONS: Record<string, string> = {"questions": "chat", "community": "users", "calls": "video", "goals": "plan", "business": "briefcase", "profile": "compass", "coach": "sparkle", "courses": "book", "library": "library"};
 
 type Query = { id: string; subject: string; category: string; status: "Open" | "Answered" | "Closed"; updatedAt: string; messages: { id: string; authorName: string; fromAgent: boolean; body: string; at: string }[] };
 type Post = { id: string; authorName: string; city?: string; kind: "Win" | "Tip" | "Question"; body: string; status: "Pending" | "Approved" | "Rejected"; createdAt: string; cheers: number; cheeredByMe: boolean; mine: boolean; moderationNote?: string };
@@ -20,7 +23,7 @@ export default function MentorPage() {
   const active = tab && tabs.some(([k]) => k === tab) ? tab : tabs[0][0];
   return (
     <>
-      <div className="seg" role="tablist">{tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={active === k} className={active === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}</div>
+      <IconSeg items={tabs.map(([k, l]) => ({ key: k, label: l, icon: ICONS[k] }))} value={active} onChange={setTab} />
       {active === "questions" && <Questions />}
       {active === "community" && <Community />}
       {active === "calls" && <Calls />}

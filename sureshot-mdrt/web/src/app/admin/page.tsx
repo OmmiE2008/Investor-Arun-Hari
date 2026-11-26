@@ -7,6 +7,8 @@ import { api } from "@/lib/api";
 import { can, useAdminMe } from "@/components/admin/context";
 import { Agent360Drawer } from "@/components/admin/agent360";
 import { CohortPicker, inr, useAdminLoad } from "@/components/admin/kit";
+import { Icon, Tiles } from "@/components/icons";
+import { allowed, NAV } from "@/components/admin/nav";
 
 type Summary = { agents: number; activeToday: number; reportedToday: number; reportingRate: number; assessmentsDone: number; goalsLocked: number;
   verifiedPremium: number; verifiedPolicies: number; pendingVerification: number; openQueries: number; pendingPosts: number; pendingLeave: number; avgDiscipline: number;
@@ -33,13 +35,13 @@ export default function AdminDashboard() {
   }, [me]);
 
   const s = summary.data;
-  const queue: { label: string; n?: number; href: string }[] = [
-    { label: "Access requests", n: extra.access, href: "/admin/access-requests" },
-    { label: "Policies to verify", n: s?.pendingVerification, href: "/admin/approvals?tab=business" },
-    { label: "Leave requests", n: s?.pendingLeave, href: "/admin/approvals?tab=leave" },
-    { label: "Posts to moderate", n: s?.pendingPosts, href: "/admin/approvals?tab=posts" },
-    { label: "Goal reset requests", n: extra.resets, href: "/admin/approvals?tab=resets" },
-    { label: "Unanswered questions", n: s?.openQueries, href: "/admin/mentoring" },
+  const queue: { label: string; n?: number; href: string; icon: string; tone: string }[] = [
+    { label: "Access requests", icon: "userplus", tone: "amber", n: extra.access, href: "/admin/access-requests" },
+    { label: "Policies to verify", icon: "policy", tone: "green", n: s?.pendingVerification, href: "/admin/approvals?tab=business" },
+    { label: "Leave requests", icon: "leave", tone: "amber", n: s?.pendingLeave, href: "/admin/approvals?tab=leave" },
+    { label: "Posts to moderate", icon: "users", tone: "purple", n: s?.pendingPosts, href: "/admin/approvals?tab=posts" },
+    { label: "Goal reset requests", icon: "plan", tone: "red", n: extra.resets, href: "/admin/approvals?tab=resets" },
+    { label: "Unanswered questions", icon: "chat", tone: "teal", n: s?.openQueries, href: "/admin/mentoring" },
   ].filter((x) => x.n !== undefined);
   const laggards = (compliance.data ?? []).filter((r) => !r.reportedToday).slice(0, 12);
 
@@ -49,7 +51,7 @@ export default function AdminDashboard() {
       <ErrorBox error={summary.error} />
       <div className="queue">
         {queue.map((x) => (
-          <Link key={x.label} href={x.href}><div className={`n ${x.n ? "hot" : ""}`}>{x.n}</div><div className="muted">{x.label}</div></Link>
+          <Link key={x.label} href={x.href}><span className={`ic ${x.tone}`}><Icon name={x.icon} size={22} /></span><div><div className={`n ${x.n ? "hot" : ""}`}>{x.n}</div><div className="muted">{x.label}</div></div></Link>
         ))}
       </div>
       {s && (
@@ -73,6 +75,8 @@ export default function AdminDashboard() {
           )}
         </>
       )}
+      <div className="eyebrow" style={{ marginTop: 24 }}>Go to</div>
+      <Tiles cols={8} items={NAV.flatMap((sec) => sec.items).filter((i) => allowed(me, i.permission)).map((i) => ({ href: i.href, icon: i.icon, label: i.label, tone: i.tone }))} />
       {can(me, "notify.send") && <Broadcast cohortId={cohortId} />}
       {open && <Agent360Drawer agentId={open} onClose={() => setOpen(null)} />}
     </>

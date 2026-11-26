@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { ErrorBox } from "@/components/ui";
 import { fmtDate, shortInr, Skeleton, useAgent, useLoad } from "@/components/agent/shell";
 import { ACTIVITIES, EventItem, EventList } from "@/components/agent/events";
+import { Icon, Tiles, Tone } from "@/components/icons";
 import { api, ApiError } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 
@@ -38,24 +39,31 @@ export default function HomePage() {
         <div className="day">{data.programmeDay ? t("home.day_of", { day: data.programmeDay, total: data.totalDays }) : data.day1 ? t("home.starts_in", { date: fmtDate(data.day1, locale, { day: "numeric", month: "long" }) }) : t("home.not_scheduled")}</div>
         <h1>{t("home.hello", { name: first })}</h1>
         {data.programmeDay && <div className="progress" aria-hidden><div style={{ width: `${pct}%` }} /></div>}
+        {(data.discipline || data.progress) && (
+          <div className="hero-stats">
+            {data.discipline && <div><Icon name="shield" size={18} /><b>{data.discipline.score ?? "–"}</b><span>{t("stat.discipline")}</span></div>}
+            {data.discipline && <div><Icon name="fire" size={18} /><b>{data.discipline.streak}</b><span>{t("stat.streak")}</span></div>}
+            {data.progress && (
+              <Link href="/plan?tab=business"><Icon name="trophy" size={18} />
+                <b>{data.progress.targetSet ? `${data.progress.percent}%` : data.progress.goalPremium ? `${data.progress.goalPercent}%` : shortInr(data.progress.verified)}</b>
+                <span>{data.progress.targetSet ? t("stat.mdrt") : data.progress.goalPremium ? t("stat.goal") : t("stat.verified_biz")}</span>
+              </Link>
+            )}
+          </div>
+        )}
       </section>
 
       <PrimaryAction primary={data.primary} time={time} />
 
-      {(data.discipline || data.progress) && (
-        <div className="stats">
-          {data.discipline && <div className="stat"><div className="v">{data.discipline.score ?? "–"}</div><div className="l">{t("stat.discipline")}</div></div>}
-          {data.discipline && <div className="stat"><div className="v">{data.discipline.streak}</div><div className="l">{t("stat.streak")}</div></div>}
-          {data.progress && (
-            <Link href="/plan?tab=business" className="stat" style={{ color: "inherit", textDecoration: "none" }}>
-              <div className="v">{data.progress.targetSet ? `${data.progress.percent}%` : data.progress.goalPremium ? `${data.progress.goalPercent}%` : shortInr(data.progress.verified)}</div>
-              <div className="l">{data.progress.targetSet ? t("stat.mdrt") : data.progress.goalPremium ? t("stat.goal") : t("stat.verified_biz")}</div>
-            </Link>
-          )}
-        </div>
-      )}
-
       {on("daily_execution") && data.programmeDay && <ReportCard data={data} time={time} onSaved={reload} />}
+
+      <Tiles cols={4} items={[
+        on("business_verification") && { href: "/plan?tab=business", icon: "policy", label: t("biz.add"), tone: "green" as Tone },
+        on("ai_coach") && { href: "/learn?tab=coach", icon: "sparkle", label: t("learn.coach"), tone: "purple" as Tone },
+        on("daily_execution") && { href: "/more/calendar", icon: "calendar", label: t("more.calendar"), tone: "blue" as Tone },
+        on("mentorship") && { href: "/mentor", icon: "chat", label: t("mentor.ask"), tone: "teal" as Tone },
+      ].filter(Boolean) as { href: string; icon: string; label: string; tone: Tone }[]} />
+
 
       {on("daily_execution") && (
         <>
@@ -114,28 +122,41 @@ function ReportCard({ data, time, onSaved }: { data: Today; time: string; onSave
     }
   }
 
+  const icon: Record<string, [string, Tone]> = { calls: ["phone", "blue"], prospects: ["userplus", "purple"], meetings: ["handshake", "teal"], presentations: ["present", "amber"], policies: ["policy", "green"], premium: ["rupee", "red"] };
+  const counted = ACTIVITIES.filter((k) => k !== "premium");
   return (
-    <section className="card stack" id="report" style={{ scrollMarginTop: 70 }}>
+    <section className="card stack" id="report" style={{ scrollMarginTop: 70, gap: 10 }}>
       <div className="row">
         <strong>{t("report.title")}</strong>
         <span className="spacer" />
         {data.reportState === "done" ? <span className="chip green">✓ {t("cal.reported")}</span> : <span className="chip red">{t("cal.due")}</span>}
       </div>
-      <div className="steppers">
-        {ACTIVITIES.map((k) => (
-          <div key={k} className={`stepper ${k === "premium" ? "wide" : ""}`}>
-            <div className="name"><span>{t(`act.${k}`)}</span>{data.targets[k] ? <span>{t("report.target", { n: data.targets[k] })}</span> : null}</div>
-            <div className="ctrl">
-              {k !== "premium" && <button type="button" aria-label={`- ${t(`act.${k}`)}`} onClick={() => set(k, (values[k] ?? 0) - 1)}>−</button>}
-              <input inputMode="numeric" aria-label={t(`act.${k}`)} value={values[k] ?? 0}
-                onChange={(e) => set(k, Number(e.target.value.replace(/[^0-9]/g, "")) || 0)} onFocus={(e) => e.target.select()} />
-              {k !== "premium" && <button type="button" aria-label={`+ ${t(`act.${k}`)}`} onClick={() => set(k, (values[k] ?? 0) + 1)}>+</button>}
+      <div className="muted" style={{ fontSize: "0.78rem", marginTop: -6 }}>{t("report.tap_hint")}</div>
+      <div className="counts">
+        {counted.map((k) => {
+          const v = values[k] ?? 0, target = data.targets[k];
+          return (
+            <div key={k} className={`count ${v ? "on" : ""}`} role="button" tabIndex={0} aria-label={`+1 ${t(`act.${k}`)}`}
+              onClick={() => set(k, v + 1)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && set(k, v + 1)}>
+              {v > 0 && <button type="button" className="mn" aria-label={`- ${t(`act.${k}`)}`} onClick={(e) => { e.stopPropagation(); set(k, v - 1); }}><Icon name="minus" size={14} /></button>}
+              <span className={`ic ${icon[k][1]}`} style={{ width: 34, height: 34, borderRadius: 10 }}><Icon name={icon[k][0]} size={18} /></span>
+              <span className="num">{v}</span>
+              <span className="nm">{t(`act.${k}`)}</span>
+              {target ? <span className={`tg ${v >= target ? "met" : ""}`}>{v >= target ? "✓ " : ""}{t("report.target", { n: target })}</span> : null}
             </div>
-          </div>
-        ))}
+          );
+        })}
+        <button type="button" className="count" onClick={save} disabled={busy} style={{ background: "var(--brand)", color: "#fff", borderColor: "var(--brand)", justifyContent: "center" }}>
+          <Icon name="check" size={26} /><span className="nm" style={{ color: "#fff", fontSize: "0.82rem" }}>{t("report.save")}</span>
+        </button>
       </div>
+      <label className="premium-row">
+        <span className="ic red" style={{ width: 34, height: 34, borderRadius: 10 }}><Icon name="rupee" size={18} /></span>
+        <span className="nm" style={{ fontSize: "0.8rem", color: "var(--muted)", fontWeight: 600 }}>{t("act.premium")}</span>
+        <input inputMode="numeric" aria-label={t("act.premium")} value={values.premium ? values.premium.toLocaleString("en-IN") : ""} placeholder="0"
+          onChange={(e) => set("premium", Number(e.target.value.replace(/[^0-9]/g, "")) || 0)} style={{ textAlign: "right" }} />
+      </label>
       <ErrorBox error={error} />
-      <button onClick={save} disabled={busy} style={{ minHeight: 50 }}>{t("report.save")}</button>
     </section>
   );
 }

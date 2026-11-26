@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
+import { IconSeg } from "@/components/icons";
 import { ErrorBox } from "@/components/ui";
 import { Skeleton, useAgent, useLoad } from "@/components/agent/shell";
 import { api } from "@/lib/api";
@@ -11,15 +13,27 @@ type Course = { id: string; title: string; description: string; lessons: number;
 type Content = { id: string; title: string; kind: string; url?: string; body: string; tags: string[] };
 type CoachAnswer = { found: boolean; answer: string; sources: { kind: string; id: string; title: string }[]; suggestions: string[] };
 
-export default function LearnPage() {
+export default function LearnPage() { return <Suspense><Learn /></Suspense>; }
+
+/** One section at a time behind icon tabs, so nothing needs a long scroll. */
+function Learn() {
   const { t } = useI18n();
   const { on } = useAgent();
+  const params = useSearchParams();
+  const tabs = [
+    on("academy") && { key: "courses", icon: "book", label: t("learn.courses") },
+    on("ai_coach") && { key: "coach", icon: "sparkle", label: t("learn.coach") },
+    on("content_library") && { key: "library", icon: "library", label: t("learn.library") },
+  ].filter(Boolean) as { key: string; icon: string; label: string }[];
+  const [tab, setTab] = useState(params.get("tab") ?? "");
+  if (tabs.length === 0) return <div className="empty">{t("common.off_module")}</div>;
+  const active = tabs.some((x) => x.key === tab) ? tab : tabs[0].key;
   return (
-    <div className="stack">
-      {on("ai_coach") && <Coach />}
-      {on("academy") && <Courses />}
-      {on("content_library") && <Library />}
-      {!on("ai_coach") && !on("academy") && !on("content_library") && <div className="empty">{t("common.off_module")}</div>}
+    <div className="stack" style={{ gap: 10 }}>
+      <IconSeg items={tabs} value={active} onChange={setTab} />
+      {active === "coach" && <Coach />}
+      {active === "courses" && <Courses />}
+      {active === "library" && <Library />}
     </div>
   );
 }
@@ -31,18 +45,25 @@ function Coach() {
   const [a, setA] = useState<CoachAnswer | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  async function ask(e: React.FormEvent) {
-    e.preventDefault();
-    if (!q.trim()) return;
+  async function run(question: string) {
+    if (!question.trim()) return;
     setBusy(true);
-    try { setA(await api<CoachAnswer>("/v1/coach/ask", { method: "POST", json: { question: q } })); setError(null); } catch (err) { setError(err); } finally { setBusy(false); }
+    try { setA(await api<CoachAnswer>("/v1/coach/ask", { method: "POST", json: { question } })); setError(null); } catch (err) { setError(err); } finally { setBusy(false); }
   }
+  const ask = (e: React.FormEvent) => { e.preventDefault(); run(q); };
+  const quick = [t("coach.q1"), t("coach.q2"), t("coach.q3")];
   return (
     <section className="card stack">
       <form onSubmit={ask} className="stack" style={{ gap: 8 }}>
-        <label>✨ {t("learn.coach")}<input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("learn.coach_hint")} /></label>
+        <label>{t("learn.coach")}<input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("learn.coach_hint")} /></label>
         <button disabled={busy || !q.trim()}>{t("learn.coach")}</button>
       </form>
+      {!a && (
+        <div className="stack" style={{ gap: 6 }}>
+          <div className="muted" style={{ fontSize: "0.78rem" }}>{t("coach.quick")}</div>
+          {quick.map((x) => <button key={x} type="button" className="secondary" disabled={busy} style={{ justifyContent: "flex-start", textAlign: "left", fontWeight: 500 }} onClick={() => { setQ(x); run(x); }}>{x}</button>)}
+        </div>
+      )}
       <ErrorBox error={error} />
       {a && (
         <div className="stack" style={{ gap: 8 }}>
@@ -67,7 +88,6 @@ function Courses() {
   if (!data) return <Skeleton h={70} n={2} />;
   return (
     <>
-      <div className="eyebrow">{t("learn.courses")}</div>
       <div className="list">
         {data.map((c) => (
           <Link key={c.id} href={`/learn/course/${c.id}`} className="list-row">
@@ -91,7 +111,6 @@ function Library() {
   const [open, setOpen] = useState<string | null>(null);
   return (
     <>
-      <div className="eyebrow">{t("learn.library")}</div>
       <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => e.key === "Enter" && reload()} placeholder={t("learn.search")} />
       <div className="list">
         {(data ?? []).map((c) => (

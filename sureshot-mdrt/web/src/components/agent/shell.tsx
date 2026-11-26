@@ -10,22 +10,8 @@ type AgentCtx = { me: Me; unread: number; refreshUnread: () => void; toast: (msg
 const Ctx = createContext<AgentCtx | null>(null);
 export const useAgent = () => useContext(Ctx)!;
 
-const icons: Record<string, React.ReactNode> = {
-  home: <path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" />,
-  plan: <><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="4" /><circle cx="12" cy="12" r="0.5" /></>,
-  learn: <><path d="M3 6l9-3 9 3-9 3z" /><path d="M7 8v5c0 1.5 2.2 3 5 3s5-1.5 5-3V8" /></>,
-  mentor: <><path d="M4 5h16v10H9l-5 4z" /></>,
-  more: <><circle cx="5" cy="12" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="19" cy="12" r="1.5" /></>,
-  bell: <><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z" /><path d="M10 20a2 2 0 0 0 4 0" /></>,
-};
-
-export function Icon({ name, size = 24 }: { name: keyof typeof icons | string; size?: number }) {
-  return (
-    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      {icons[name]}
-    </svg>
-  );
-}
+export { Icon } from "@/components/icons";
+import { Icon } from "@/components/icons";
 
 const TABS = [
   { href: "/home", key: "tab.home", icon: "home" },

@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAgent } from "@/components/agent/shell";
+import { Icon, Tiles, Tone } from "@/components/icons";
 import { api, logout } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 
@@ -16,30 +16,31 @@ export default function MorePage() {
   const [langs, setLangs] = useState<Lang[]>([]);
   useEffect(() => { api<Lang[]>("/v1/languages").then(setLangs).catch(() => undefined); }, []);
   const items = [
-    on("daily_execution") && { href: "/more/calendar", label: t("more.calendar"), icon: "📅" },
-    on("leave") && { href: "/more/leave", label: t("more.leave"), icon: "🌴" },
-    on("competitions") && { href: "/more/competitions", label: t("more.competitions"), icon: "🏆" },
-    on("accountability") && { href: "/more/notices", label: t("more.notices"), icon: "📋" },
-    on("notifications") && { href: "/more/notifications", label: t("more.notifications"), icon: "🔔", badge: unread },
-    on("assessment") && { href: "/plan?tab=profile", label: t("more.profile"), icon: "🧭" },
-  ].filter(Boolean) as { href: string; label: string; icon: string; badge?: number }[];
+    on("daily_execution") && { href: "/more/calendar", label: t("more.calendar"), icon: "calendar", tone: "blue" },
+    on("leave") && { href: "/more/leave", label: t("more.leave"), icon: "leave", tone: "amber" },
+    on("competitions") && { href: "/more/competitions", label: t("more.competitions"), icon: "trophy", tone: "purple" },
+    on("notifications") && { href: "/more/notifications", label: t("more.notifications"), icon: "bell", tone: "red", badge: unread },
+    on("accountability") && { href: "/more/notices", label: t("more.notices"), icon: "notice", tone: "gray" },
+    on("assessment") && { href: "/plan?tab=profile", label: t("more.profile"), icon: "compass", tone: "teal" },
+    on("business_verification") && { href: "/plan?tab=business", label: t("plan.business"), icon: "briefcase", tone: "green" },
+    on("goals") && { href: "/plan", label: t("plan.goals"), icon: "plan", tone: "red" },
+    on("content_library") && { href: "/learn?tab=library", label: t("learn.library"), icon: "library", tone: "blue" },
+  ].filter(Boolean) as { href: string; label: string; icon: string; tone: Tone; badge?: number }[];
   return (
     <div className="stack">
-      <div className="card"><strong>{me.fullName}</strong><div className="muted">{me.mobile ?? me.email ?? me.loginId} · {me.cohort?.name}</div></div>
-      <div className="list">
-        {items.map((i) => (
-          <Link key={i.href} href={i.href} className="list-row">
-            <span aria-hidden style={{ fontSize: "1.2rem" }}>{i.icon}</span><div className="grow">{i.label}</div>
-            {i.badge ? <span className="chip red">{i.badge}</span> : null}<span aria-hidden>›</span>
-          </Link>
-        ))}
+      <div className="card row" style={{ gap: 12 }}>
+        <span className="ic red"><Icon name="person" size={22} /></span>
+        <div className="grow" style={{ minWidth: 0 }}><strong>{me.fullName}</strong><div className="muted" style={{ fontSize: "0.85rem" }}>{me.mobile ?? me.email ?? me.loginId} · {me.cohort?.name}</div></div>
       </div>
-      <label>{t("more.language")}
-        <select value={locale} onChange={async (e) => { setLocale(e.target.value); await api("/v1/me/language", { method: "PUT", json: { locale: e.target.value } }).catch(() => undefined); }}>
+      <Tiles items={items} />
+      <label className="premium-row" style={{ fontWeight: 600 }}>
+        <span className="ic blue" style={{ width: 34, height: 34, borderRadius: 10 }}><Icon name="globe" size={18} /></span>
+        <span style={{ fontSize: "0.85rem" }}>{t("more.language")}</span>
+        <select style={{ flex: 1, minWidth: 0 }} value={locale} onChange={async (e) => { setLocale(e.target.value); await api("/v1/me/language", { method: "PUT", json: { locale: e.target.value } }).catch(() => undefined); }}>
           {langs.map((l) => <option key={l.code} value={l.code}>{l.nativeName}</option>)}
         </select>
       </label>
-      <button className="secondary" onClick={async () => { await logout(); router.replace("/login"); }}>{t("common.sign_out")}</button>
+      <button className="secondary row" style={{ justifyContent: "center", gap: 8 }} onClick={async () => { await logout(); router.replace("/login"); }}><Icon name="logout" size={18} />{t("common.sign_out")}</button>
     </div>
   );
 }

@@ -8,6 +8,9 @@ import { fmtDate, inr, Sheet, shortInr, Skeleton, useAgent, useLoad } from "@/co
 import { Profile, ProfileView } from "@/components/agent/profile";
 import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
+import { IconSeg } from "@/components/icons";
+
+const ICONS: Record<string, string> = {"questions": "chat", "community": "users", "calls": "video", "goals": "plan", "business": "briefcase", "profile": "compass", "coach": "sparkle", "courses": "book", "library": "library"};
 
 type Metric = { code: string; name: string; nameI18n: Record<string, string>; unit: string; kind: "Outcome" | "Activity"; period: "Annual" | "Weekly" | "Daily"; required: boolean; min: number; max: number };
 type Version = { id: string; version: number; lockedAt: string; values: Record<string, number>; monthly: Record<string, number[]> };
@@ -32,9 +35,7 @@ function Plan() {
   const active = tabs.some(([k]) => k === tab) ? tab : tabs[0][0];
   return (
     <>
-      <div className="seg" role="tablist">
-        {tabs.map(([k, label]) => <button key={k} role="tab" aria-selected={active === k} className={active === k ? "on" : ""} onClick={() => setTab(k)}>{label}</button>)}
-      </div>
+      <IconSeg items={tabs.map(([k, l]) => ({ key: k, label: l, icon: ICONS[k] }))} value={active} onChange={setTab} />
       {active === "goals" && <GoalsTab />}
       {active === "business" && <BusinessTab />}
       {active === "profile" && <ProfileTab />}
