@@ -1,3 +1,4 @@
+using Sureshot.Domain.Files;
 using Sureshot.Domain.Engagement;
 using Sureshot.Domain.Governance;
 using Microsoft.EntityFrameworkCore;
@@ -88,6 +89,14 @@ public interface IAppDbContext
     DbSet<NotificationDelivery> NotificationDeliveries { get; }
     DbSet<UserPreference> UserPreferences { get; }
     DbSet<Device> Devices { get; }
+    DbSet<StoredFile> StoredFiles { get; }
+    DbSet<Webinar> Webinars { get; }
+    DbSet<WebinarRegistration> WebinarRegistrations { get; }
+    DbSet<LearningFeedback> LearningFeedback { get; }
+    DbSet<MentorProfile> MentorProfiles { get; }
+    DbSet<PostComment> PostComments { get; }
+    DbSet<ContentReport> ContentReports { get; }
+    DbSet<ContentEvent> ContentEvents { get; }
 
     DatabaseFacade Database { get; }
     Task<int> SaveChangesAsync(CancellationToken ct = default);

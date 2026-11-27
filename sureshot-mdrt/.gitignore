@@ -13,3 +13,4 @@ web/*.tsbuildinfo
 .env.*
 !.env.example
 **/appsettings.*.local.json
+App_Data/

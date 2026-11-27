@@ -1,3 +1,4 @@
+using Sureshot.Domain.Files;
 using Sureshot.Domain.Engagement;
 using Sureshot.Domain.Governance;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
@@ -65,6 +66,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Post> Posts => Set<Post>();
     public DbSet<PostCheer> PostCheers => Set<PostCheer>();
     public DbSet<ContentItem> ContentItems => Set<ContentItem>();
+    public DbSet<StoredFile> StoredFiles => Set<StoredFile>();
+    public DbSet<Webinar> Webinars => Set<Webinar>();
+    public DbSet<WebinarRegistration> WebinarRegistrations => Set<WebinarRegistration>();
+    public DbSet<LearningFeedback> LearningFeedback => Set<LearningFeedback>();
+    public DbSet<MentorProfile> MentorProfiles => Set<MentorProfile>();
+    public DbSet<PostComment> PostComments => Set<PostComment>();
+    public DbSet<ContentReport> ContentReports => Set<ContentReport>();
+    public DbSet<ContentEvent> ContentEvents => Set<ContentEvent>();
     public DbSet<BusinessEntry> BusinessEntries => Set<BusinessEntry>();
     public DbSet<Competition> Competitions => Set<Competition>();
     public DbSet<Notice> Notices => Set<Notice>();
@@ -346,6 +355,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         {
             e.ToTable("courses", "learning");
             e.Property(x => x.TitleI18n).HasJson();
+            e.Property(x => x.CohortIds).HasJson();
+            e.Property(x => x.GroupIds).HasJson();
             e.HasMany(x => x.Lessons).WithOne().HasForeignKey(x => x.CourseId).OnDelete(DeleteBehavior.Cascade);
         });
         b.Entity<Lesson>(e => { e.ToTable("lessons", "learning"); e.Property(x => x.Quiz).HasJson(); });
@@ -354,13 +365,46 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         {
             e.ToTable("queries", "learning");
             e.HasIndex(x => new { x.AgentId, x.Status });
+            e.Property(x => x.Number).UseIdentityByDefaultColumn();
+            e.HasIndex(x => x.Number).IsUnique();
+            e.HasIndex(x => new { x.AssignedTo, x.Status });
             e.HasMany(x => x.Messages).WithOne().HasForeignKey(x => x.QueryId).OnDelete(DeleteBehavior.Cascade);
         });
-        b.Entity<QueryMessage>(e => e.ToTable("query_messages", "learning"));
+        b.Entity<QueryMessage>(e => { e.ToTable("query_messages", "learning"); e.Property(x => x.FileIds).HasJson(); });
+        b.Entity<MentorProfile>(e => { e.ToTable("mentor_profiles", "learning"); e.HasKey(x => x.UserId); e.Property(x => x.Expertise).HasJson(); e.Property(x => x.Languages).HasJson(); });
+        b.Entity<LearningFeedback>(e => { e.ToTable("learning_feedback", "learning"); e.HasIndex(x => new { x.UserId, x.CourseId, x.LessonId }).IsUnique().AreNullsDistinct(false); });
+        b.Entity<Webinar>(e =>
+        {
+            e.ToTable("webinars", "learning");
+            e.HasIndex(x => x.StartsAt);
+            e.HasIndex(x => x.SeriesId);
+            e.Property(x => x.GroupIds).HasJson();
+            e.Property(x => x.Locales).HasJson();
+            e.Property(x => x.AgentIds).HasJson();
+            e.ToTable(t => t.HasCheckConstraint("ck_webinar_times", "ends_at > starts_at"));
+        });
+        b.Entity<WebinarRegistration>(e =>
+        {
+            e.ToTable("webinar_registrations", "learning");
+            e.HasKey(x => new { x.WebinarId, x.UserId });
+            e.HasIndex(x => x.UserId);
+            e.HasOne<Webinar>().WithMany().HasForeignKey(x => x.WebinarId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<StoredFile>(e => { e.ToTable("files", "platform"); e.HasIndex(x => x.StorageKey).IsUnique(); e.HasIndex(x => new { x.OwnerId, x.Purpose }); });
+        b.Entity<PostComment>(e => { e.ToTable("post_comments", "community"); e.HasIndex(x => new { x.PostId, x.CreatedAt }); });
+        b.Entity<ContentReport>(e => { e.ToTable("reports", "community"); e.HasIndex(x => new { x.PostId, x.ResolvedAt }); });
+        b.Entity<ContentEvent>(e => { e.ToTable("content_events", "learning"); e.HasIndex(x => new { x.ContentId, x.Kind }); });
         b.Entity<MentorSlot>(e => { e.ToTable("mentor_slots", "learning"); e.HasIndex(x => new { x.MentorId, x.StartsAt }).IsUnique(); });
         b.Entity<Post>(e => { e.ToTable("posts", "community"); e.HasIndex(x => new { x.CohortId, x.Status, x.CreatedAt }); });
         b.Entity<PostCheer>(e => { e.ToTable("post_cheers", "community"); e.HasKey(x => new { x.PostId, x.UserId }); });
-        b.Entity<ContentItem>(e => { e.ToTable("content_items", "learning"); e.Property(x => x.Tags).HasJson(); });
+        b.Entity<ContentItem>(e =>
+        {
+            e.ToTable("content_items", "learning");
+            e.Property(x => x.Tags).HasJson();
+            e.Property(x => x.CohortIds).HasJson();
+            e.Property(x => x.GroupIds).HasJson();
+            e.HasIndex(x => new { x.Status, x.ExpiresAt });
+        });
         b.Entity<BusinessEntry>(e =>
         {
             e.ToTable("business_entries", "performance");

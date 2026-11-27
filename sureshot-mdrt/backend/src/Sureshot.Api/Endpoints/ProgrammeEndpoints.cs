@@ -71,7 +71,7 @@ public static class ProgrammeEndpoints
 
         // Academy
         var ac = Agent(app, "/v1/academy", "Academy", "academy");
-        ac.MapGet("/courses", (AcademyService svc, CancellationToken ct) => svc.ListForMeAsync(ct));
+        ac.MapGet("/courses", (string? category, string? language, string? search, AcademyService svc, CancellationToken ct) => svc.ListForMeAsync(category, language, search, ct));
         ac.MapGet("/courses/{id:guid}", (Guid id, AcademyService svc, CancellationToken ct) => svc.CourseAsync(id, ct));
         ac.MapGet("/lessons/{id:guid}", (Guid id, AcademyService svc, CancellationToken ct) => svc.LessonAsync(id, ct));
         ac.MapPost("/lessons/{id:guid}/complete", (Guid id, QuizAnswers req, AcademyService svc, CancellationToken ct) => svc.CompleteAsync(id, req.Answers, ct));
@@ -93,7 +93,7 @@ public static class ProgrammeEndpoints
         m.MapPost("/slots/{id:guid}/book", (Guid id, BookRequest req, MentorService svc, CancellationToken ct) => svc.BookAsync(id, req.Topic, ct));
         m.MapPost("/slots/{id:guid}/cancel", async (Guid id, MentorService svc, CancellationToken ct) => { await svc.CancelBookingAsync(id, ct); return Results.NoContent(); });
         var am = Admin(app, "/v1/admin/mentor", "Admin mentorship");
-        am.MapGet("/queries", (QueryStatus? status, MentorService svc, CancellationToken ct) => svc.InboxAsync(status, ct));
+        am.MapGet("/queries", (QueryStatus? status, string? category, Guid? assignedTo, bool? overdue, MentorService svc, CancellationToken ct) => svc.InboxAsync(status, category, assignedTo, overdue ?? false, ct));
         am.MapGet("/queries/{id:guid}", (Guid id, MentorService svc, CancellationToken ct) => svc.GetAsync(id, ct));
         am.MapPost("/queries/{id:guid}/reply", (Guid id, ReplyRequest req, MentorService svc, CancellationToken ct) => svc.ReplyAsync(id, req, ct));
         am.MapGet("/slots", (MentorService svc, CancellationToken ct) => svc.MySlotsAsMentorAsync(ct));
@@ -101,7 +101,7 @@ public static class ProgrammeEndpoints
 
         // Community
         var c = Agent(app, "/v1/community", "Community", "community");
-        c.MapGet("/posts", (CommunityService svc, CancellationToken ct) => svc.FeedAsync(ct));
+        c.MapGet("/posts", (PostKind? kind, Guid? groupId, string? locale, CommunityService svc, CancellationToken ct) => svc.FeedAsync(kind, groupId, locale, ct));
         c.MapPost("/posts", (NewPostRequest req, CommunityService svc, CancellationToken ct) => svc.CreateAsync(req, ct));
         c.MapPost("/posts/{id:guid}/cheer", async (Guid id, CommunityService svc, CancellationToken ct) => new { cheers = await svc.CheerAsync(id, ct) });
         c.MapDelete("/posts/{id:guid}", async (Guid id, CommunityService svc, CancellationToken ct) => { await svc.DeleteOwnAsync(id, ct); return Results.NoContent(); });
@@ -111,11 +111,11 @@ public static class ProgrammeEndpoints
 
         // Content library and coach
         var cl = Agent(app, "/v1/library", "Library", "content_library");
-        cl.MapGet("", (string? search, string? tag, ContentService svc, CancellationToken ct) => svc.ListAsync(search, tag, false, ct));
+        cl.MapGet("", (string? search, string? tag, string? category, string? locale, ContentService svc, CancellationToken ct) => svc.ListAsync(search, tag, category, locale, false, ct));
         app.MapPost("/v1/coach/ask", (AskCoachRequest req, CoachService svc, CancellationToken ct) => svc.AskAsync(req.Question, ct))
             .WithTags("Coach").RequireStep(OnboardingStep.Complete).RequireFeature("ai_coach");
         var acl = Admin(app, "/v1/admin/library", "Admin library");
-        acl.MapGet("", (string? search, string? tag, ContentService svc, CancellationToken ct) => svc.ListAsync(search, tag, true, ct));
+        acl.MapGet("", (string? search, string? tag, string? category, string? locale, ContentService svc, CancellationToken ct) => svc.ListAsync(search, tag, category, locale, true, ct));
         acl.MapPost("", (SaveContentRequest req, ContentService svc, CancellationToken ct) => svc.SaveAsync(null, req, ct));
         acl.MapPut("/{id:guid}", (Guid id, SaveContentRequest req, ContentService svc, CancellationToken ct) => svc.SaveAsync(id, req, ct));
         acl.MapDelete("/{id:guid}", async (Guid id, ContentService svc, CancellationToken ct) => { await svc.DeleteAsync(id, ct); return Results.NoContent(); });

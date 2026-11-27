@@ -373,21 +373,21 @@ public class Seeder(AppDbContext db, IPasswordService passwords, IConfiguration 
     private async Task SeedSampleContentAsync(DateTimeOffset now, CancellationToken ct)
     {
         if (await db.Courses.AnyAsync(ct)) return;
-        var start = new Course { Title = "SAMPLE: Your first week", Description = "How the 365 days work and how to report in 30 seconds.", SortOrder = 1, IsPublished = true, CreatedAt = now };
+        var start = new Course { Title = "SAMPLE: Your first week", Description = "How the 365 days work and how to report in 30 seconds.", SortOrder = 1, IsPublished = true, Category = "professional_development", CreatedAt = now };
         start.Lessons.Add(new Lesson { CourseId = start.Id, Order = 1, Title = "How the programme works", Kind = LessonKind.Article, Minutes = 4,
             Body = "Every day has one job: do your activity and report it before the cut-off.\n\nYour home screen always shows the next thing to do. Tap it, finish it, and you are done for the day.\n\nApproved leave and holidays never count against you." });
         start.Lessons.Add(new Lesson { CourseId = start.Id, Order = 2, Title = "Quick check", Kind = LessonKind.Quiz, Minutes = 2, PassMark = 50,
             Quiz = new() { new QuizItem("When must you report your day?", new() { "Before the cut-off time", "At the end of the week", "Only when you sell" }, 0),
                            new QuizItem("Does approved leave hurt your discipline score?", new() { "Yes", "No" }, 1) } });
-        var obj = new Course { Title = "SAMPLE: Handling objections", Description = "Answer the six most common objections calmly and honestly.", Dimension = "Sales", SortOrder = 2, IsPublished = true, CreatedAt = now };
+        var obj = new Course { Title = "SAMPLE: Handling objections", Description = "Answer the six most common objections calmly and honestly.", Dimension = "Sales", SortOrder = 2, IsPublished = true, Category = "objection_handling", CreatedAt = now };
         obj.Lessons.Add(new Lesson { CourseId = obj.Id, Order = 1, Title = "\"I'll think about it\"", Kind = LessonKind.Article, Minutes = 5,
             Body = "When a customer says they will think about it, ask what they would like to think over. Listen fully before you answer.\n\nAddress the real concern, then agree a specific time to talk again. Never pressure the customer into signing." });
         db.Courses.AddRange(start, obj);
 
         db.ContentItems.AddRange(
-            new ContentItem { Title = "SAMPLE: Script for \"I'll think about it\"", Kind = ContentKind.Script, Tags = new() { "objections", "think" }, IsPublished = true, CoachApproved = true, CreatedAt = now, UpdatedAt = now,
+            new ContentItem { Title = "SAMPLE: Script for \"I'll think about it\"", Kind = ContentKind.Script, Tags = new() { "objections", "think" }, IsPublished = true, Status = ContentStatus.Approved, Category = "objection_script", SourceReference = "Programme sample", CoachApproved = true, CreatedAt = now, UpdatedAt = now,
                 Body = "Customer: I'll think about it.\n\nYou: Of course. So I can help, what would you like to think over: the cover amount, the premium, or something else?\n\nThen answer that concern and agree a time to speak again." },
-            new ContentItem { Title = "SAMPLE: Asking for referrals", Kind = ContentKind.Script, Tags = new() { "referrals", "prospecting" }, IsPublished = true, CoachApproved = true, CreatedAt = now, UpdatedAt = now,
+            new ContentItem { Title = "SAMPLE: Asking for referrals", Kind = ContentKind.Script, Tags = new() { "referrals", "prospecting" }, IsPublished = true, Status = ContentStatus.Approved, Category = "sales_script", SourceReference = "Programme sample", CoachApproved = true, CreatedAt = now, UpdatedAt = now,
                 Body = "Ask for referrals after the customer says they are happy with your service.\n\nSay: Who else in your family or at work would value the same protection? How would you like me to approach them?" });
 
         var demo = await db.Cohorts.FirstOrDefaultAsync(c => c.Code == "DEMO", ct);

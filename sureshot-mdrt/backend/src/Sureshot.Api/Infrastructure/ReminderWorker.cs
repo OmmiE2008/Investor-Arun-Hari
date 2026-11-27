@@ -3,13 +3,15 @@ using Sureshot.Application.Common;
 using Sureshot.Application.Daily;
 using Sureshot.Application.Engagement;
 using Sureshot.Application.Governance;
+using Sureshot.Application.Learning;
 using Sureshot.Application.Programme;
 using Sureshot.Domain.Identity;
 
 namespace Sureshot.Api.Infrastructure;
 
 /// <summary>
-/// Background jobs, every five minutes: report reminders, due motivation campaigns and the delivery queue.
+/// Background jobs, every five minutes: report reminders, due motivation campaigns, webinar reminders, query SLA escalation,
+/// content publication and expiry, and the delivery queue.
 /// Once a day (after 01:00 India time): rule-based group refresh and achievement evaluation.
 /// Turn off with Workers:Enabled=false (tests do).
 /// </summary>
@@ -24,6 +26,9 @@ public class ReminderWorker(IServiceScopeFactory scopes, ILogger<ReminderWorker>
         {
             await Step("report reminders", async sp => await sp.GetRequiredService<ReminderJob>().RunAsync(stoppingToken));
             await Step("motivation campaigns", async sp => await sp.GetRequiredService<CampaignService>().RunDueAsync(stoppingToken));
+            await Step("webinar reminders", async sp => await sp.GetRequiredService<WebinarService>().SendRemindersAsync(stoppingToken));
+            await Step("query escalation", async sp => await sp.GetRequiredService<MentorService>().EscalateAsync(stoppingToken));
+            await Step("content schedule and expiry", async sp => await sp.GetRequiredService<ContentService>().RefreshAsync(stoppingToken));
             await Step("delivery queue", async sp => await sp.GetRequiredService<DeliveryService>().ProcessQueueAsync(stoppingToken));
             var ist = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("Asia/Kolkata"));
             var today = DateOnly.FromDateTime(ist.DateTime);

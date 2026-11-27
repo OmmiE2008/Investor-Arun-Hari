@@ -1,3 +1,5 @@
+using Sureshot.Application.Files;
+using Sureshot.Infrastructure.Storage;
 using Sureshot.Application.Engagement;
 using Sureshot.Infrastructure.Messaging;
 using Sureshot.Application.Governance;
@@ -85,6 +87,12 @@ public static class DependencyInjection
         services.AddScoped<DeliveryService>();
         services.AddScoped<CampaignService>();
         services.AddScoped<PreferenceService>();
+        services.AddOptions<FileStorageOptions>().Bind(config.GetSection(FileStorageOptions.Section));
+        if (!string.IsNullOrWhiteSpace(config[$"{FileStorageOptions.Section}:S3Bucket"])) services.AddSingleton<IFileStore, S3FileStore>();
+        else services.AddSingleton<IFileStore, LocalFileStore>();
+        services.AddSingleton<IUrlSigner, UrlSigner>();
+        services.AddScoped<FileService>();
+        services.AddScoped<WebinarService>();
         services.AddScoped<Seeder>();
         return services;
     }

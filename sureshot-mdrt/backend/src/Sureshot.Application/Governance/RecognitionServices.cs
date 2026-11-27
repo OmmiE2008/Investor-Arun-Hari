@@ -171,7 +171,8 @@ public class AchievementService(IAppDbContext db, ICurrentUser current, IClock c
         var verified = await db.BusinessEntries.AsNoTracking().Where(b => b.EnrolmentId == e.Id && b.Status == VerificationStatus.Verified)
             .GroupBy(_ => 1).Select(g => new { Count = g.Count(), Premium = g.Sum(b => b.FirstYearPremium) }).FirstOrDefaultAsync(ct);
         var lessons = await db.LessonProgress.CountAsync(p => p.UserId == e.UserId, ct);
-        var attended = await db.EventAttendances.CountAsync(a => a.UserId == e.UserId, ct);
+        var attended = await db.EventAttendances.CountAsync(a => a.UserId == e.UserId, ct)
+                       + await db.WebinarRegistrations.CountAsync(r => r.UserId == e.UserId && r.Attended, ct);
         var submitted = await db.AssessmentAttempts.AnyAsync(a => a.UserId == e.UserId && a.Status == AttemptStatus.Submitted, ct);
         return new Dictionary<AchievementCriterion, decimal>
         {
