@@ -15,6 +15,9 @@ export const NAV: { section: string; items: { href: string; icon: string; tone: 
     { href: "/admin/access-requests", icon: "userplus", tone: "amber", label: "Access requests", permission: "users.approve" },
     { href: "/admin/staff", icon: "key", tone: "gray", label: "Staff and roles", permission: "roles.manage" },
     { href: "/admin/notices", icon: "notice", tone: "red", label: "Notices", permission: "notices.manage" },
+    { href: "/admin/groups", icon: "users", tone: "teal", label: "Groups", permission: "groups.manage" },
+    { href: "/admin/accountability", icon: "shield", tone: "red", label: "Accountability", permission: ["accountability.cases", "accountability.policies", "accountability.decide"] },
+    { href: "/admin/rewards", icon: "trophy", tone: "green", label: "Rewards", permission: "rewards.approve" },
   ] },
   { section: "Programme", items: [
     { href: "/admin/cohorts", icon: "cohort", tone: "purple", label: "Cohorts", permission: "cohorts.view" },
