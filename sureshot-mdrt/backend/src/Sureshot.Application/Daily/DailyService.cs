@@ -411,7 +411,7 @@ public class DailyService(IAppDbContext db, ICurrentUser current, IClock clock, 
     public async Task<List<CalendarDay>> MyCalendarAsync(DateOnly from, DateOnly to, CancellationToken ct = default)
     {
         var me = current.RequireUserId();
-        if (to < from || to.DayNumber - from.DayNumber > 62) throw AppException.Validation("calendar.range", "Pick up to two months.");
+        if (to < from || to.DayNumber - from.DayNumber > 366) throw AppException.Validation("calendar.range", "Pick up to one year.");
         var e = await enrolments.RequireActiveAsync(me, ct);
         var c = e.Cohort!;
         var events = await EventsAsync(c.Id, me, from, to, ct);

@@ -162,14 +162,16 @@ public class PracticeTests(TestApp app)
     {
         var owner = await app.OwnerAsync();
         var (_, agent, _) = await app.RunningCohortAgentAsync(3);
-        Assert.Equal(9, (await owner.GetJsonAsync("/v1/admin/reports/exports")).AsArray().Count);
+        Assert.Equal(16, (await owner.GetJsonAsync("/v1/admin/reports/exports")).AsArray().Count);
         var xlsx = await owner.Client.GetAsync("/v1/admin/reports/export?report=daily&format=xlsx");
         Assert.Equal(HttpStatusCode.OK, xlsx.StatusCode);
         Assert.Equal("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", xlsx.Content.Headers.ContentType!.MediaType);
         var bytes = await xlsx.Content.ReadAsByteArrayAsync();
         Assert.Equal((byte)'P', bytes[0]); // zip container
-        foreach (var report in new[] { "agents", "business", "training", "webinars", "queries", "alerts", "mentors", "practice" })
+        foreach (var report in new[] { "cohorts", "agents", "business", "training", "webinars", "queries", "alerts", "mentors", "practice", "assessment", "goals", "competitions", "accountability", "deliveries", "audit" })
             Assert.Equal(HttpStatusCode.OK, (await owner.Client.GetAsync($"/v1/admin/reports/export?report={report}&format=csv")).StatusCode);
+        var audit = await (await owner.Client.GetAsync("/v1/admin/reports/export?report=audit&format=csv")).Content.ReadAsStringAsync();
+        Assert.Contains("report.exported", audit);
         Assert.Equal(HttpStatusCode.BadRequest, (await owner.Client.GetAsync("/v1/admin/reports/export?report=nope")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await agent.Client.GetAsync("/v1/admin/reports/export?report=daily")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await agent.Client.GetAsync("/v1/admin/reports/agents.csv")).StatusCode);

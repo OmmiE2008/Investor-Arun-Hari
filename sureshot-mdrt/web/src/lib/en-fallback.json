@@ -362,5 +362,17 @@
   "kind.Motivation": "Motivation",
   "kind.Milestone": "Milestone",
   "kind.CaseStudy": "Case study",
-  "mentor.resolved_confirm": "Is this solved? Rate the answer"
+  "mentor.resolved_confirm": "Is this solved? Rate the answer",
+  "more.devices": "My devices",
+  "devices.intro": "Phones and browsers signed in to your account. Sign out any you don't recognise.",
+  "devices.this": "This device",
+  "devices.signout": "Sign out",
+  "devices.signout_others": "Sign out all other devices",
+  "coach.helpful": "Helpful",
+  "coach.not_helpful": "Not helpful",
+  "coach.wrong": "Wrong",
+  "coach.thanks": "Thanks. Answers marked unhelpful or wrong are checked by the training team.",
+  "cal.week": "Week",
+  "cal.month": "Month",
+  "cal.year": "Year"
 }

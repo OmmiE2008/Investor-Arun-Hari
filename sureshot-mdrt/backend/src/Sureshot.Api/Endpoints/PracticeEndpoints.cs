@@ -53,5 +53,16 @@ public static class PracticeEndpoints
         var ap2 = app.MapGroup("/v1/admin/privacy-requests").WithTags("Admin privacy").RequireStep(OnboardingStep.Complete);
         ap2.MapGet("", (PrivacyRequestStatus? status, PrivacyService svc, CancellationToken ct) => svc.ListAsync(status, ct));
         ap2.MapPost("/{id:guid}/decide", (Guid id, DecidePrivacyRequest req, PrivacyService svc, CancellationToken ct) => svc.DecideAsync(id, req, ct));
+
+
+        app.MapPost("/v1/coach/feedback", async (CoachFeedbackRequest req, CoachFeedbackService svc, CancellationToken ct) => Results.Ok(new { id = await svc.SubmitAsync(req, ct) }))
+            .WithTags("AI coach").RequireStep(OnboardingStep.Complete).RequireFeature("ai_coach");
+        var cf = app.MapGroup("/v1/admin/coach/feedback").WithTags("Admin AI coach").RequireStep(OnboardingStep.Complete);
+        cf.MapGet("", async (Sureshot.Domain.Learning.CoachFeedbackStatus? status, CoachFeedbackService svc, CancellationToken ct) =>
+        {
+            var (items, quality) = await svc.ListAsync(status, ct);
+            return Results.Ok(new { items, quality });
+        });
+        cf.MapPost("/{id:guid}/review", async (Guid id, ReviewCoachFeedback req, CoachFeedbackService svc, CancellationToken ct) => { await svc.ReviewAsync(id, req, ct); return Results.NoContent(); });
     }
 }

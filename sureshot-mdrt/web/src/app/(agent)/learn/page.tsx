@@ -45,7 +45,14 @@ function Coach() {
   const [a, setA] = useState<CoachAnswer | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const [rated, setRated] = useState(false);
+  async function rate(helpful: boolean, wrong = false) {
+    if (!a) return;
+    setRated(true);
+    await api("/v1/coach/feedback", { method: "POST", json: { question: q, answer: a.answer, sources: a.sources.map((s) => s.title), helpful, wrong } }).catch(() => undefined);
+  }
   async function run(question: string) {
+    setRated(false);
     if (!question.trim()) return;
     setBusy(true);
     try { setA(await api<CoachAnswer>("/v1/coach/ask", { method: "POST", json: { question } })); setError(null); } catch (err) { setError(err); } finally { setBusy(false); }
@@ -69,9 +76,16 @@ function Coach() {
         <div className="stack" style={{ gap: 8 }}>
           <div className="bubble" style={{ maxWidth: "100%" }}>{a.answer}</div>
           {a.sources.length > 0 && <div className="muted" style={{ fontSize: "0.85rem" }}>{t("learn.coach_sources")} {a.sources.map((s) => s.title).join(" · ")}</div>}
+          {a.found && (rated ? <div className="muted" style={{ fontSize: "0.85rem" }}>{t("coach.thanks")}</div> : (
+            <div className="row" style={{ gap: 6 }}>
+              <button type="button" className="secondary small" onClick={() => rate(true)}>👍 {t("coach.helpful")}</button>
+              <button type="button" className="secondary small" onClick={() => rate(false)}>👎 {t("coach.not_helpful")}</button>
+              <button type="button" className="secondary small" onClick={() => rate(false, true)}>⚠ {t("coach.wrong")}</button>
+            </div>
+          ))}
           {!a.found && on("mentorship") && (
             <button className="secondary" onClick={async () => {
-              await api("/v1/mentor/queries", { method: "POST", json: { category: "Coach", subject: q.slice(0, 80), body: q } });
+              await api("/v1/mentor/queries", { method: "POST", json: { category: "other", subject: q.slice(0, 80), body: q } });
               toast(t("common.saved"));
               setA(null); setQ("");
             }}>{t("learn.ask_mentor")}</button>

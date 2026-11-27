@@ -5,6 +5,7 @@ using Sureshot.Application.Engagement;
 using Sureshot.Application.Governance;
 using Sureshot.Application.Learning;
 using Sureshot.Application.Intelligence;
+using Sureshot.Application.Platform;
 using Sureshot.Application.Programme;
 using Sureshot.Domain.Identity;
 
@@ -37,6 +38,7 @@ public class ReminderWorker(IServiceScopeFactory scopes, ILogger<ReminderWorker>
             {
                 lastDaily = today;
                 await Step("early-warning alerts", async sp => await sp.GetRequiredService<IntelligenceService>().ScanAlertsAsync(stoppingToken));
+                await Step("data retention", async sp => await sp.GetRequiredService<RetentionJob>().RunAsync(stoppingToken));
                 await Step("group refresh", async sp => await sp.GetRequiredService<GroupService>().RefreshAllAsync(stoppingToken));
                 await Step("achievements", async sp =>
                 {

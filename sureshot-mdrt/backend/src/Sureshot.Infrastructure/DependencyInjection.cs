@@ -101,6 +101,8 @@ public static class DependencyInjection
         services.AddScoped<ExportService>();
         services.AddScoped<PrivacyService>();
         services.AddScoped<RolePlayService>();
+        services.AddScoped<CoachFeedbackService>();
+        services.AddScoped<RetentionJob>();
         services.AddScoped<VoiceReportService>();
         // Language model for role-play and voice extraction: Claude when a key is configured (Ai:ApiKey or ANTHROPIC_API_KEY), rules otherwise.
         services.AddOptions<AiOptions>().Bind(config.GetSection(AiOptions.Section))

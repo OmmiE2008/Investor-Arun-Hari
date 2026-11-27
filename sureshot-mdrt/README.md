@@ -8,8 +8,9 @@ module behind a switch that stays off until its tests pass.
 | --- | --- |
 | `backend/` | ASP.NET Core (.NET 10) API, PostgreSQL, tests |
 | `web/` | Next.js agent web app (installable PWA) and admin console |
-| `mobile/` | Flutter apps (sprint 4) |
-| `docs/` | Architecture and decisions |
+| `mobile/` | Flutter agent app for Android and iOS |
+| `docs/` | Architecture, [brief coverage status](docs/brief-coverage-status.md), [deployment guide](docs/deployment.md) |
+| `ops/` | Load test and security test list for staging |
 | `ci/` | GitHub Actions workflow, ready to switch on |
 
 ## Sprint 1: foundation (done)
@@ -57,6 +58,7 @@ cohort with invite code `DEMO2027`.
 ```bash
 cd backend && dotnet test     # needs PostgreSQL; set SURESHOT_TEST_DB to point elsewhere
 cd web && npm run lint && npm run build
+cd mobile && flutter analyze && flutter test
 ```
 
 Each API test run creates and drops its own database.
@@ -73,4 +75,9 @@ Each API test run creates and drops its own database.
 | API address for the web app | `SURESHOT_API_URL` | Server-side only |
 | Web server address, if not on the same machine | `Proxy__KnownProxies__0` | Lets sign-in limits count each real client, not the web server |
 
+| AI coach, role-play and voice extraction | `Ai__ApiKey` or `ANTHROPIC_API_KEY` | Optional. Without it these features use built-in rules |
+| Private file storage | `Files__S3Bucket`, `Files__S3Region` | Optional. Local disk without it |
+| Push, WhatsApp, email | `Channels__*` | Optional. See [deployment.md](docs/deployment.md) |
+
 Hosting, domain and app-store accounts are created by the Super Admin; nothing here deploys anywhere.
+What is built against the brief: [docs/brief-coverage-status.md](docs/brief-coverage-status.md).

@@ -30,5 +30,31 @@ public class RolePlaySession : Entity
     /// <summary>"claude" or "rules": who played the customer and scored the session.</summary>
     public string Engine { get; set; } = "rules";
     public DateTimeOffset StartedAt { get; set; }
+    /// <summary>Set when the conversation text was removed under the retention period; scores and feedback stay.</summary>
+    public DateTimeOffset? TranscriptDeletedAt { get; set; }
     public DateTimeOffset? CompletedAt { get; set; }
+}
+
+public enum CoachFeedbackStatus
+{
+    Open = 0,
+    Fixed = 1,
+    Dismissed = 2,
+}
+
+/// <summary>An agent's verdict on a coach answer. "Not helpful" or "wrong" answers go to a review queue so content owners fix the source material.</summary>
+public class CoachFeedback : Entity
+{
+    public Guid UserId { get; set; }
+    public string Question { get; set; } = "";
+    public string Answer { get; set; } = "";
+    public List<string> Sources { get; set; } = new();
+    public bool Helpful { get; set; }
+    public bool Wrong { get; set; }
+    public string? Comment { get; set; }
+    public CoachFeedbackStatus Status { get; set; }
+    public Guid? ReviewedBy { get; set; }
+    public DateTimeOffset? ReviewedAt { get; set; }
+    public string? ReviewNote { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
 }

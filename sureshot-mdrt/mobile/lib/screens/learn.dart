@@ -41,7 +41,17 @@ class CoachBox extends StatefulWidget {
 class _CoachBoxState extends State<CoachBox> {
   final q = TextEditingController();
   Map<String, dynamic>? answer;
-  bool busy = false;
+  bool busy = false, rated = false;
+
+  Future<void> rate(AppState s, bool helpful, [bool wrong = false]) async {
+    setState(() => rated = true);
+    try {
+      await s.api.post('/v1/coach/feedback', {
+        'question': q.text.trim(), 'answer': answer!['answer'], 'helpful': helpful, 'wrong': wrong,
+        'sources': [for (final x in (answer!['sources'] as List? ?? const [])) (x as Map)['title']],
+      });
+    } catch (_) {}
+  }
 
   @override
   void dispose() {
@@ -51,7 +61,7 @@ class _CoachBoxState extends State<CoachBox> {
 
   Future<void> ask(AppState s) async {
     if (q.text.trim().isEmpty) return;
-    setState(() => busy = true);
+    setState(() { busy = true; rated = false; });
     try {
       answer = Map<String, dynamic>.from(await s.api.post('/v1/coach/ask', {'question': q.text.trim()}) as Map);
     } catch (e) {
@@ -75,6 +85,14 @@ class _CoachBoxState extends State<CoachBox> {
         const SizedBox(height: 8),
         Text(answer!['answer'] as String? ?? ''),
         if (sources.isNotEmpty) Text('${s.t('learn.coach_sources')}: ${sources.map((x) => (x as Map)['title']).join(', ')}', style: Theme.of(context).textTheme.bodySmall),
+        if (answer!['found'] == true)
+          rated
+              ? Text(s.t('coach.thanks'), style: Theme.of(context).textTheme.bodySmall)
+              : Wrap(spacing: 4, children: [
+                  TextButton.icon(onPressed: () => rate(s, true), icon: const Icon(Icons.thumb_up_outlined, size: 18), label: Text(s.t('coach.helpful'))),
+                  TextButton.icon(onPressed: () => rate(s, false), icon: const Icon(Icons.thumb_down_outlined, size: 18), label: Text(s.t('coach.not_helpful'))),
+                  TextButton.icon(onPressed: () => rate(s, false, true), icon: const Icon(Icons.report_outlined, size: 18), label: Text(s.t('coach.wrong'))),
+                ]),
         if (answer!['found'] == false)
           TextButton(onPressed: () async {
             try {

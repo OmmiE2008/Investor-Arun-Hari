@@ -21,10 +21,11 @@ public record ExportInfo(string Code, string Title, string Description);
 /// Column names say whether a figure is reported (agent's own word), verified (checked by staff) or calculated.
 /// </summary>
 public class ExportService(IAppDbContext db, ICurrentUser current, IClock clock, AccessService access, AuditService audit, ReportService reports,
-    MentorEffectivenessService mentors)
+    MentorEffectivenessService mentors, CompetitionService competitions)
 {
     public static readonly ExportInfo[] Reports =
     {
+        new("cohorts", "Cohort overview", "Agents, performance bands, discipline, reporting and verified business for each cohort."),
         new("agents", "Agent summary", "Performance, discipline, verified business, goals and learning for each agent."),
         new("daily", "Daily activity", "Every daily report in the period, as reported by the agent."),
         new("business", "Business", "Each policy reported, with its verification status. Policy numbers are masked."),
@@ -34,6 +35,12 @@ public class ExportService(IAppDbContext db, ICurrentUser current, IClock clock,
         new("alerts", "Interventions", "Early-warning alerts and how they were resolved."),
         new("mentors", "Mentor effectiveness", "Coaching, responsiveness, development and improvement after intervention."),
         new("practice", "Role-play practice", "AI role-play sessions and scores."),
+        new("assessment", "Assessment results", "Assessment status and dimension scores, strengths and development areas per agent."),
+        new("goals", "Goal register", "Locked goal, version history and reset requests per agent."),
+        new("competitions", "Competition results", "Ranks and scores for competitions running in the period, with corrections shown."),
+        new("accountability", "Accountability register", "Cases under each policy with notice, response, appeal and decision."),
+        new("deliveries", "Notification delivery", "Each message sent by channel, with status, attempts and errors."),
+        new("audit", "Audit report", "Administrative actions in the period. Needs audit permission as well."),
     };
 
     public async Task<ExportFile> ExportAsync(string report, string format, Guid? cohortId, DateOnly? from, DateOnly? to, CancellationToken ct = default)
@@ -47,6 +54,7 @@ public class ExportService(IAppDbContext db, ICurrentUser current, IClock clock,
         var end = to ?? DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
         var start = from ?? end.AddDays(-89);
         if (start > end || end.DayNumber - start.DayNumber > 400) throw AppException.Validation("range.invalid", "Pick a date range of up to 400 days.");
+        if (report == "audit") await access.RequirePermissionAsync(me, Permissions.AuditView, ct);
 
         var table = await BuildAsync(me, report, cohortId, start, end, ct);
         audit.Record("report.exported", "report", report, after: new { format, cohortId, from = start, to = end, rows = table.Rows.Count });
@@ -151,6 +159,103 @@ public class ExportService(IAppDbContext db, ICurrentUser current, IClock clock,
                     m.Mentors.Select(r => new object?[] { r.Mentor, r.AssignedAgents, r.CoachingSessions, r.CoachingPerAgent, r.QueriesHandled, r.QueriesResolved,
                         r.MedianFirstResponseHours, r.SlaMetPercent, r.AverageQueryRating, r.PlanCompletionPercent, r.AtRiskAgents, r.InterventionsClosed,
                         r.ImprovementAfterInterventionPoints, r.PracticeSessions, r.VerifiedPremiumOfAgents }).ToList());
+            }
+            case "cohorts":
+            {
+                var rows = await reports.AgentsAsync(cohortId, ct);
+                var reported = await db.DailyReports.AsNoTracking().Where(r => enrolIds.Contains(r.EnrolmentId) && r.Date >= start && r.Date <= end)
+                    .Select(r => new { r.EnrolmentId, r.Status }).ToListAsync(ct);
+                var reportsByCohort = reported.GroupBy(r => byEnrol[r.EnrolmentId].Cohort).ToDictionary(g => g.Key, g => (All: g.Count(), Late: g.Count(r => r.Status == Sureshot.Domain.Daily.ReportStatus.Late)));
+                return new ExportTable("Cohorts", new() { "Cohort", "Agents", "Green", "Orange", "Red", "Average performance (calculated)", "Average discipline (calculated)",
+                        "Reports in period", "Late reports", "Goals locked", "Premium (verified)", "Policies (verified)", "Goal premium" },
+                    rows.GroupBy(r => r.Cohort).OrderBy(g => g.Key).Select(g =>
+                    {
+                        var rep = reportsByCohort.GetValueOrDefault(g.Key ?? "");
+                        var scores = g.Where(r => r.Score != null).Select(r => (decimal)r.Score!.Value).ToList();
+                        var disc = g.Where(r => r.Discipline != null).Select(r => (decimal)r.Discipline!).ToList();
+                        return new object?[] { g.Key, g.Count(), g.Count(r => r.Band == "green"), g.Count(r => r.Band == "amber"), g.Count(r => r.Band == "red"),
+                            scores.Count == 0 ? null : Math.Round(scores.Average(), 1), disc.Count == 0 ? null : Math.Round(disc.Average(), 1),
+                            rep.All, rep.Late, g.Count(r => r.GoalLocked), g.Sum(r => r.VerifiedPremium), g.Sum(r => r.VerifiedPolicies), g.Sum(r => r.GoalPremium) };
+                    }).ToList());
+            }
+            case "assessment":
+            {
+                var attempts = await db.AssessmentAttempts.AsNoTracking().Where(a => userIds.Contains(a.UserId))
+                    .Select(a => new { a.UserId, a.Status, a.StartedAt, a.SubmittedAt }).ToListAsync(ct);
+                var profiles = await db.SkillProfiles.AsNoTracking().Where(p => userIds.Contains(p.UserId)).ToListAsync(ct);
+                var dims = profiles.SelectMany(p => p.Scores.Select(x => x.Dimension)).Distinct().OrderBy(x => x).ToList();
+                return new ExportTable("Assessment", new List<string> { "Agent", "Cohort", "Status", "Started", "Submitted" }.Concat(dims.Select(d => $"{d} (calculated)"))
+                        .Concat(new[] { "Strengths", "Development areas" }).ToList(),
+                    userIds.Select(u =>
+                    {
+                        var a = attempts.Where(x => x.UserId == u).OrderByDescending(x => x.StartedAt).FirstOrDefault();
+                        var p = profiles.Where(x => x.UserId == u).OrderByDescending(x => x.GeneratedAt).FirstOrDefault();
+                        return new object?[] { nameOf[u], cohortOf[u], a?.Status.ToString() ?? "Not started", a?.StartedAt, a?.SubmittedAt }
+                            .Concat(dims.Select(d => (object?)p?.Scores.FirstOrDefault(x => x.Dimension == d)?.Score))
+                            .Concat(new object?[] { p is null ? null : string.Join("; ", p.Strengths), p is null ? null : string.Join("; ", p.DevelopmentAreas) }).ToArray();
+                    }).OrderBy(r => r[0]).ToList());
+            }
+            case "goals":
+            {
+                var versions = await db.GoalVersions.AsNoTracking().Where(v => enrolIds.Contains(v.EnrolmentId)).ToListAsync(ct);
+                var resets = await db.GoalResetRequests.AsNoTracking().Where(r => enrolIds.Contains(r.EnrolmentId)).ToListAsync(ct);
+                var metrics = versions.SelectMany(v => v.Values.Keys).Distinct().OrderBy(k => k).ToList();
+                return new ExportTable("Goals", new List<string> { "Agent", "Cohort", "Current version", "Locked at" }.Concat(metrics.Select(m => $"{m} (current)"))
+                        .Concat(metrics.Select(m => $"{m} (original)")).Concat(new[] { "Reset requests", "Last reset status", "Last reset reason" }).ToList(),
+                    byEnrol.Values.Select(e =>
+                    {
+                        var mine = versions.Where(v => v.EnrolmentId == e.Id).OrderBy(v => v.VersionNumber).ToList();
+                        var cur = mine.LastOrDefault();
+                        var first = mine.FirstOrDefault();
+                        var r = resets.Where(x => x.EnrolmentId == e.Id).OrderByDescending(x => x.RequestedAt).ToList();
+                        return new object?[] { e.FullName, e.Cohort, cur?.VersionNumber, cur?.LockedAt }
+                            .Concat(metrics.Select(m => (object?)(cur is not null && cur.Values.TryGetValue(m, out var v) ? v : null)))
+                            .Concat(metrics.Select(m => (object?)(first is not null && first.Values.TryGetValue(m, out var v) ? v : null)))
+                            .Concat(new object?[] { r.Count, r.FirstOrDefault()?.Status.ToString(), r.FirstOrDefault()?.Reason }).ToArray();
+                    }).OrderBy(r => r[0]).ToList());
+            }
+            case "competitions":
+            {
+                var list = await db.Competitions.AsNoTracking().Where(c => c.StartDate <= end && c.EndDate >= start && (cohortId == null || c.CohortId == null || c.CohortId == cohortId))
+                    .OrderBy(c => c.StartDate).ToListAsync(ct);
+                var rows = new List<object?[]>();
+                foreach (var c in list)
+                {
+                    Leaderboard board;
+                    try { board = await competitions.LeaderboardAsync(c.Id, true, ct); }
+                    catch (AppException) { continue; }
+                    rows.AddRange(board.Top.Where(r => userIds.Contains(r.AgentId)).Select(r => new object?[] { c.Name, c.StartDate, c.EndDate, r.Rank, r.Name, cohortOf.GetValueOrDefault(r.AgentId),
+                        r.Value, r.Raw, r.Disqualified ? "yes" : "no", r.Adjustment }));
+                }
+                return new ExportTable("Competitions", new() { "Competition", "Starts", "Ends", "Rank", "Agent", "Cohort", "Score (calculated)", "Raw value", "Disqualified", "Correction" }, rows);
+            }
+            case "accountability":
+            {
+                var cases = await db.AccountabilityCases.AsNoTracking().Where(c => userIds.Contains(c.AgentId) && c.RaisedAt >= fromT && c.RaisedAt <= toT)
+                    .Join(db.AccountabilityPolicies, c => c.PolicyId, p => p.Id, (c, p) => new { c, Policy = p.Name }).OrderBy(x => x.c.RaisedAt).ToListAsync(ct);
+                return new ExportTable("Accountability", new() { "Case", "Agent", "Cohort", "Policy", "Policy version", "Status", "Raised", "Notice issued", "Response due",
+                        "Responded", "Appealed", "Decision reason", "Closed" },
+                    cases.Select(x => new object?[] { x.c.Number, nameOf.GetValueOrDefault(x.c.AgentId), cohortOf.GetValueOrDefault(x.c.AgentId), x.Policy, x.c.PolicyVersion,
+                        x.c.Status.ToString(), x.c.RaisedAt, x.c.NoticeIssuedAt, x.c.ResponseDueAt, x.c.RespondedAt, x.c.AppealedAt, x.c.DecisionReason, x.c.ClosedAt }).ToList());
+            }
+            case "deliveries":
+            {
+                var rows = await db.NotificationDeliveries.AsNoTracking().Where(d => userIds.Contains(d.UserId) && d.CreatedAt >= fromT && d.CreatedAt <= toT)
+                    .OrderBy(d => d.CreatedAt).Take(100_000).ToListAsync(ct);
+                var campaignIds = rows.Where(d => d.CampaignId != null).Select(d => d.CampaignId!.Value).Distinct().ToList();
+                var campaignNames = await db.NotificationCampaigns.Where(c => campaignIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.Name, ct);
+                return new ExportTable("Deliveries", new() { "Created", "Agent", "Cohort", "Campaign", "Channel", "Language", "Fell back to English", "Status", "Attempts", "Sent", "Last error" },
+                    rows.Select(d => new object?[] { d.CreatedAt, nameOf.GetValueOrDefault(d.UserId), cohortOf.GetValueOrDefault(d.UserId),
+                        d.CampaignId is { } cid ? campaignNames.GetValueOrDefault(cid) : null, d.Channel, d.Locale, d.LocaleFallback ? "yes" : "no", d.Status.ToString(), d.Attempts,
+                        d.SentAt, d.LastError }).ToList());
+            }
+            case "audit":
+            {
+                var rows = await db.AuditLogs.AsNoTracking().Where(a => a.At >= fromT && a.At <= toT).OrderBy(a => a.At).Take(100_000).ToListAsync(ct);
+                var actors = rows.Where(a => a.ActorUserId != null).Select(a => a.ActorUserId!.Value).Distinct().ToList();
+                var actorNames = await db.Users.Where(u => actors.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.FullName, ct);
+                return new ExportTable("Audit", new() { "When", "Actor", "Action", "Entity", "Entity id", "Reason", "IP address" },
+                    rows.Select(a => new object?[] { a.At, a.ActorUserId is { } x ? actorNames.GetValueOrDefault(x) : "system", a.Action, a.EntityType, a.EntityId, a.Reason, a.IpAddress }).ToList());
             }
             default: // practice
             {

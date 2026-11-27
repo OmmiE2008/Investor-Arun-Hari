@@ -82,6 +82,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<RolePlaySession> RolePlaySessions => Set<RolePlaySession>();
     public DbSet<VoiceReport> VoiceReports => Set<VoiceReport>();
     public DbSet<PrivacyRequest> PrivacyRequests => Set<PrivacyRequest>();
+    public DbSet<CoachFeedback> CoachFeedback => Set<CoachFeedback>();
     public DbSet<BusinessEntry> BusinessEntries => Set<BusinessEntry>();
     public DbSet<Competition> Competitions => Set<Competition>();
     public DbSet<Notice> Notices => Set<Notice>();
@@ -424,6 +425,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<Notice>(e => { e.ToTable("notices", "performance"); e.HasIndex(x => x.AgentId); });
         ConfigureGovernance(b);
         ConfigureEngagement(b);
+        b.Entity<CoachFeedback>(e =>
+        {
+            e.ToTable("coach_feedback", "learning");
+            e.HasIndex(x => new { x.Status, x.CreatedAt });
+            e.Property(x => x.Sources).HasJson();
+        });
         b.Entity<RolePlaySession>(e =>
         {
             e.ToTable("role_play_sessions", "learning");

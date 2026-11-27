@@ -30,6 +30,7 @@ export default function MorePage() {
     on("academy") && { href: "/more/webinars", label: t("more.webinars"), icon: "video", tone: "purple" },
     { href: "/more/growth", label: t("more.growth"), icon: "sparkle", tone: "green" },
     { href: "/more/privacy", label: t("more.privacy"), icon: "shield", tone: "gray" },
+    { href: "/more/devices", label: t("more.devices"), icon: "phone", tone: "blue" },
   ].filter(Boolean) as { href: string; label: string; icon: string; tone: Tone; badge?: number }[];
   return (
     <div className="stack">

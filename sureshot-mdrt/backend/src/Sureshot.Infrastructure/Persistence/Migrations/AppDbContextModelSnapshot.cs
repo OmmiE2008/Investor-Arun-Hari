@@ -3056,6 +3056,72 @@ namespace Sureshot.Infrastructure.Persistence.Migrations
                     b.ToTable("private_motivations", "intelligence");
                 });
 
+            modelBuilder.Entity("Sureshot.Domain.Learning.CoachFeedback", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Answer")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("answer");
+
+                    b.Property<string>("Comment")
+                        .HasColumnType("text")
+                        .HasColumnName("comment");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("Helpful")
+                        .HasColumnType("boolean")
+                        .HasColumnName("helpful");
+
+                    b.Property<string>("Question")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("question");
+
+                    b.Property<string>("ReviewNote")
+                        .HasColumnType("text")
+                        .HasColumnName("review_note");
+
+                    b.Property<DateTimeOffset?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reviewed_at");
+
+                    b.Property<Guid?>("ReviewedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reviewed_by");
+
+                    b.Property<string>("Sources")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("sources");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<bool>("Wrong")
+                        .HasColumnType("boolean")
+                        .HasColumnName("wrong");
+
+                    b.HasKey("Id")
+                        .HasName("pk_coach_feedback");
+
+                    b.HasIndex("Status", "CreatedAt")
+                        .HasDatabaseName("ix_coach_feedback_status_created_at");
+
+                    b.ToTable("coach_feedback", "learning");
+                });
+
             modelBuilder.Entity("Sureshot.Domain.Learning.ContentEvent", b =>
                 {
                     b.Property<long>("Id")
@@ -3906,6 +3972,10 @@ namespace Sureshot.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("jsonb")
                         .HasColumnName("strengths");
+
+                    b.Property<DateTimeOffset?>("TranscriptDeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("transcript_deleted_at");
 
                     b.Property<string>("Turns")
                         .IsRequired()

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
+import 'devices.dart';
 import 'notifications.dart';
 import 'practice.dart';
 import 'privacy.dart';
@@ -20,6 +21,7 @@ class MoreScreen extends StatelessWidget {
       if (s.on('role_play')) ListTile(leading: const Icon(Icons.record_voice_over_outlined), title: Text(s.t('more.practice')), onTap: () => open(const PracticeScreen())),
       if (s.on('voice_reporting')) ListTile(leading: const Icon(Icons.mic_none), title: Text(s.t('more.voice')), onTap: () => open(const VoiceScreen())),
       if (s.on('academy')) ListTile(leading: const Icon(Icons.video_call_outlined), title: Text(s.t('more.webinars')), onTap: () => open(const WebinarsScreen())),
+      ListTile(leading: const Icon(Icons.devices_outlined), title: Text(s.t('more.devices')), onTap: () => open(const DevicesScreen())),
       ListTile(leading: const Icon(Icons.privacy_tip_outlined), title: Text(s.t('more.privacy')), onTap: () => open(const PrivacyScreen())),
       const Divider(),
       ListTile(

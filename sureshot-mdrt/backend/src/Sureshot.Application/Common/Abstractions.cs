@@ -105,6 +105,7 @@ public interface IAppDbContext
     DbSet<RolePlaySession> RolePlaySessions { get; }
     DbSet<VoiceReport> VoiceReports { get; }
     DbSet<PrivacyRequest> PrivacyRequests { get; }
+    DbSet<Sureshot.Domain.Learning.CoachFeedback> CoachFeedback { get; }
 
     DatabaseFacade Database { get; }
     Task<int> SaveChangesAsync(CancellationToken ct = default);

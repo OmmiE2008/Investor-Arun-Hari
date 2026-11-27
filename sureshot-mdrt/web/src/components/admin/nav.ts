@@ -26,6 +26,7 @@ export const NAV: { section: string; items: { href: string; icon: string; tone: 
     { href: "/admin/calendar", icon: "calendar", tone: "blue", label: "Calendar", permission: "daily.view" },
     { href: "/admin/academy", icon: "book", tone: "amber", label: "Academy", permission: "academy.manage" },
     { href: "/admin/library", icon: "library", tone: "blue", label: "Library", permission: "content.manage" },
+    { href: "/admin/coach-feedback", icon: "chat", tone: "teal", label: "Coach answers", permission: "content.manage" },
     { href: "/admin/webinars", icon: "video", tone: "teal", label: "Webinars", permission: "webinars.manage" },
     { href: "/admin/engagement", icon: "megaphone", tone: "amber", label: "Engagement", permission: "notify.send" },
     { href: "/admin/competitions", icon: "trophy", tone: "purple", label: "Competitions", permission: "competitions.manage" },
