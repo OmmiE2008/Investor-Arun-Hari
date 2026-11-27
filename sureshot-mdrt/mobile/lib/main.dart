@@ -1,0 +1,47 @@
+import 'package:flutter/material.dart';
+
+import 'api.dart';
+import 'app_state.dart';
+import 'screens/login.dart';
+import 'screens/onboarding.dart';
+import 'screens/shell.dart';
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  final state = AppState(Api())..start();
+  runApp(SureshotApp(state: state));
+}
+
+class SureshotApp extends StatelessWidget {
+  const SureshotApp({super.key, required this.state});
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppScope(
+      state: state,
+      child: ListenableBuilder(
+        listenable: state,
+        builder: (context, _) {
+          final seed = bandColor(state.band);
+          return MaterialApp(
+            title: 'SURESHOT MDRT',
+            debugShowCheckedModeBanner: false,
+            theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: seed, primary: seed), useMaterial3: true),
+            builder: (context, child) => Directionality(
+              textDirection: (state.strings?.isRtl ?? false) ? TextDirection.rtl : TextDirection.ltr,
+              child: child!,
+            ),
+            home: state.starting
+                ? const Scaffold(body: Center(child: CircularProgressIndicator()))
+                : state.me == null
+                    ? const LoginScreen()
+                    : state.nextStep != 'complete'
+                        ? const OnboardingScreen()
+                        : const Shell(),
+          );
+        },
+      ),
+    );
+  }
+}
