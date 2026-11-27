@@ -64,12 +64,14 @@ export default function CalendarPage() {
               const first = new Date(anchor.getFullYear(), m, 1);
               const days = data.filter((d) => Number(d.date.slice(5, 7)) === m + 1);
               return (
-                <button key={m} type="button" className="card secondary" style={{ padding: 8, textAlign: "left" }} onClick={() => { setAnchor(first); setView("month"); }}>
+                <button key={m} type="button" className="card secondary" style={{ padding: 8, textAlign: "left", display: "block", width: "100%", minHeight: 0, height: "auto" }} onClick={() => { setAnchor(first); setView("month"); }}>
                   <div style={{ fontSize: "0.8rem", fontWeight: 700, marginBottom: 4 }}>{first.toLocaleDateString(loc, { month: "short" })}</div>
-                  <div className="cal" style={{ gap: 2 }}>
-                    {Array.from({ length: (first.getDay() + 6) % 7 }, (_, i) => <div key={`x${i}`} />)}
-                    {days.map((d) => <div key={d.date} className={`d ${d.state}`} title={`${d.date} ${d.state}`} style={{ fontSize: 0, borderRadius: 3 }} />)}
-                  </div>
+                  {days.length === 0 ? <div className="muted" style={{ fontSize: "0.75rem" }}>–</div> : (
+                    <div className="cal" style={{ gap: 2, width: "100%" }}>
+                      {Array.from({ length: (first.getDay() + 6) % 7 }, (_, i) => <div key={`x${i}`} style={{ aspectRatio: "1" }} />)}
+                      {days.map((d) => <div key={d.date} className={`d ${d.state}`} title={`${d.date} ${d.state}`} style={{ fontSize: 0, borderRadius: 3 }} />)}
+                    </div>
+                  )}
                 </button>
               );
             })}

@@ -57,7 +57,7 @@ export default function PracticePage() {
           {SKILLS.map((k) => (
             <div key={k} className="row" style={{ gap: 8 }}>
               <span style={{ width: 150, fontSize: "0.85rem" }}>{t(`skill.${k}`)}</span>
-              <div className="grow" style={{ background: "var(--surface)", borderRadius: 6, height: 10 }}>
+              <div style={{ flex: 1, minWidth: 60, background: "#eceae6", borderRadius: 6, height: 10 }}>
                 <div style={{ width: `${(session.scores[k] ?? 0) * 10}%`, height: 10, borderRadius: 6, background: (session.scores[k] ?? 0) >= 7 ? "var(--green, #1a7f37)" : (session.scores[k] ?? 0) >= 4 ? "var(--amber, #b7791f)" : "var(--red, #c53030)" }} />
               </div>
               <span style={{ width: 28, textAlign: "right" }}>{session.scores[k]}</span>
