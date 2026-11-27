@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { ErrorBox } from "@/components/ui";
 import { api } from "@/lib/api";
 import { can, useAdminMe } from "./context";
-import { day, inr, useAdminLoad, when } from "./kit";
+import { Band, BAND_LABEL, day, inr, PerfBadge, useAdminLoad, when } from "./kit";
 
 type A360 = {
   agentId: string; name: string; mobile?: string; email?: string; status: string; cohort?: string; programmeDay?: number; city?: string; agencyCode?: string;
@@ -15,9 +15,12 @@ type A360 = {
   recentReports: { date: string; values: Record<string, number>; status: string }[];
   lessonsCompleted: number; openQueries: number; notices: { id: string; kind: string; reason: string; status: string; issuedAt: string }[];
   leave: { from: string; to: string; status: string }[]; lastSignIn?: string;
+  performance?: { score: number; band: Band; parts: { key: string; percent: number; band: Band }[]; focus?: string };
 };
 
 /** Everything about one agent on one screen, opened from any list with a single click. */
+const PART_LABEL: Record<string, string> = { discipline: "Discipline", tasks: "Daily tasks", meetings: "Meetings", attendance: "Attendance", goal: "Goal pace" };
+
 export function Agent360Drawer({ agentId, onClose }: { agentId: string; onClose: () => void }) {
   const me = useAdminMe();
   const { data, error, reload } = useAdminLoad<A360>(`/v1/admin/agents/${agentId}/360`);
@@ -37,6 +40,14 @@ export function Agent360Drawer({ agentId, onClose }: { agentId: string; onClose:
           <>
             <div className="muted">{[data.mobile, data.email, data.cohort, data.city, data.agencyCode && `Agency ${data.agencyCode}`].filter(Boolean).join(" · ")}</div>
             <div className="row"><span className={`badge ${data.status}`}>{data.status}</span>{data.programmeDay && <span className="badge">Day {data.programmeDay}</span>}<span className="muted">Last sign-in {data.lastSignIn ? when(data.lastSignIn) : "never"}</span></div>
+            {data.performance && (
+              <section className={`nudge ${data.performance.band}`} style={{ flexWrap: "wrap" }}>
+                <div><strong>{BAND_LABEL[data.performance.band]} · score {data.performance.score}</strong>
+                  {data.performance.focus && <div>Weakest: {PART_LABEL[data.performance.focus] ?? data.performance.focus}</div>}</div>
+                <span className="spacer" />
+                {data.performance.parts.map((p) => <span key={p.key} className="row" style={{ gap: 4, fontSize: "0.8rem" }}>{PART_LABEL[p.key] ?? p.key} <PerfBadge score={p.percent} band={p.band} /></span>)}
+              </section>
+            )}
             <div className="kpis" style={{ margin: 0 }}>
               <div className="card kpi"><div className="muted">Discipline</div><div className="value">{data.discipline?.score ?? "–"}</div><div className="muted">{data.discipline ? `${data.discipline.streak} day streak · ${data.discipline.missed} missed` : ""}</div></div>
               <div className="card kpi"><div className="muted">Verified premium</div><div className="value">{inr(data.progress?.verified ?? 0)}</div><div className="muted">{data.progress?.goalPremium ? `${data.progress.goalPercent}% of goal` : "No goal locked"}{data.progress?.pending ? ` · ${inr(data.progress.pending)} pending` : ""}</div></div>

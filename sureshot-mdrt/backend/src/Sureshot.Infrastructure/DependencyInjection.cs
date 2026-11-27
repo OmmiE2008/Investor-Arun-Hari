@@ -65,6 +65,7 @@ public static class DependencyInjection
         services.AddScoped<CompetitionService>();
         services.AddScoped<NoticeService>();
         services.AddScoped<HomeService>();
+        services.AddScoped<PerformanceScoreService>();
         services.AddScoped<Agent360Service>();
         services.AddScoped<ReportService>();
         services.AddScoped<Seeder>();

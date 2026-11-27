@@ -20,6 +20,8 @@ public class SettingsService(IAppDbContext db)
         ["leave.max_days_per_request"] = ("14", "Longest single leave request."),
         ["discipline.reporting_weight"] = ("60", "Share of the discipline score from reporting on time (the rest is activity against target)."),
         ["mdrt.target_premium"] = ("0", "First-year premium needed for MDRT in the programme year. 0 = not set yet (decision D-05)."),
+        ["performance.green_from"] = ("80", "Performance score (0-100) from which an agent's app turns green."),
+        ["performance.amber_from"] = ("50", "Performance score from which the app is orange; below this it is red."),
         ["community.max_post_length"] = ("1000", "Longest community post."),
     };
 

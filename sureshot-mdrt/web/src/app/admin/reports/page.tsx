@@ -4,15 +4,16 @@ import { useMemo, useState } from "react";
 import { ErrorBox } from "@/components/ui";
 import { api } from "@/lib/api";
 import { Agent360Drawer } from "@/components/admin/agent360";
-import { CohortPicker, inr, useAdminLoad } from "@/components/admin/kit";
+import { Band, CohortPicker, inr, PerfBadge, useAdminLoad } from "@/components/admin/kit";
 
 type Summary = { agents: number; activeToday: number; reportedToday: number; reportingRate: number; assessmentsDone: number; goalsLocked: number; verifiedPremium: number;
-  verifiedPolicies: number; pendingVerification: number; openQueries: number; pendingPosts: number; pendingLeave: number; avgDiscipline: number; activityLast7Days: Record<string, number> };
+  verifiedPolicies: number; pendingVerification: number; openQueries: number; pendingPosts: number; pendingLeave: number; avgDiscipline: number; activityLast7Days: Record<string, number>; bands?: Record<Band, number> };
 type Row = { agentId: string; name: string; cohort?: string; city?: string; discipline?: number; streak: number; missed: number; verifiedPremium: number; verifiedPolicies: number;
-  goalPremium: number; goalPercent: number; assessment: string; goalLocked: boolean; lessons: number };
+  goalPremium: number; goalPercent: number; assessment: string; goalLocked: boolean; lessons: number; score?: number; band?: Band };
 type Col = [keyof Row, string, (r: Row) => React.ReactNode];
 const COLS: Col[] = [
   ["name", "Agent", (r) => <><strong>{r.name}</strong><div className="muted" style={{ fontSize: "0.75rem" }}>{[r.cohort, r.city].filter(Boolean).join(" · ")}</div></>],
+  ["score", "Performance", (r) => <PerfBadge score={r.score} band={r.band} />],
   ["discipline", "Discipline", (r) => r.discipline ?? "–"], ["streak", "Streak", (r) => r.streak], ["missed", "Missed", (r) => r.missed || ""],
   ["verifiedPremium", "Verified premium", (r) => inr(r.verifiedPremium)], ["verifiedPolicies", "Policies", (r) => r.verifiedPolicies],
   ["goalPercent", "Of goal", (r) => (r.goalPremium ? <div className="row" style={{ gap: 6 }}><div className="bar" style={{ width: 60 }}><div style={{ width: `${Math.min(100, r.goalPercent)}%` }} /></div>{r.goalPercent}%</div> : "–")],
@@ -25,7 +26,7 @@ export default function ReportsPage() {
   const q = cohort ? `?cohortId=${cohort}` : "";
   const sum = useAdminLoad<Summary>(`/v1/admin/reports/summary${q}`);
   const rows = useAdminLoad<Row[]>(`/v1/admin/reports/agents${q}`);
-  const [sort, setSort] = useState<[keyof Row, number]>(["discipline", 1]);
+  const [sort, setSort] = useState<[keyof Row, number]>(["score", 1]);
   const [find, setFind] = useState("");
   const [agent, setAgent] = useState<string | null>(null);
   const [err, setErr] = useState<unknown>(null);
@@ -61,6 +62,12 @@ export default function ReportsPage() {
           <div className="card kpi"><div className="value">{s.goalsLocked}/{s.agents}</div><div className="muted">goals locked</div></div>
         </div>
       )}
+      {s?.bands && (
+        <div className="bands">
+          {(["green", "amber", "red"] as Band[]).map((b) => <button key={b} className={b} style={{ font: "inherit", textAlign: "left", cursor: "pointer" }} onClick={() => setSort(["score", b === "red" ? 1 : -1])}>
+            <b>{s.bands![b]}</b><div><strong>{b === "green" ? "On track" : b === "amber" ? "Average" : "Needs attention"}</strong><div className="muted" style={{ fontSize: "0.8rem" }}>{b === "green" ? "Score 80 or more" : b === "amber" ? "Score 50 to 79" : "Score under 50"}</div></div></button>)}
+        </div>
+      )}
       {acts.length > 0 && (
         <div className="card" style={{ marginBottom: 14 }}>
           <strong>Reported activity, last 7 days</strong>
@@ -76,7 +83,7 @@ export default function ReportsPage() {
       <div style={{ overflowX: "auto" }}>
         <table>
           <thead><tr>{COLS.map(([k, l]) => <th key={k} style={{ cursor: "pointer", whiteSpace: "nowrap" }} onClick={() => setSort([k, sort[0] === k ? -sort[1] : -1])}>{l}{sort[0] === k ? (sort[1] > 0 ? " ↑" : " ↓") : ""}</th>)}</tr></thead>
-          <tbody>{list.map((r) => <tr key={r.agentId} className="click" onClick={() => setAgent(r.agentId)}>{COLS.map(([k, , f]) => <td key={k}>{f(r)}</td>)}</tr>)}</tbody>
+          <tbody>{list.map((r) => <tr key={r.agentId} className={`click ${r.band ? `band-${r.band}` : ""}`} onClick={() => setAgent(r.agentId)}>{COLS.map(([k, , f]) => <td key={k}>{f(r)}</td>)}</tr>)}</tbody>
         </table>
       </div>
       {agent && <Agent360Drawer agentId={agent} onClose={() => setAgent(null)} />}

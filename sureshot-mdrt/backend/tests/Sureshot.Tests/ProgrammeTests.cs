@@ -3,12 +3,39 @@ using System.Net.Http.Json;
 using Sureshot.Application.Daily;
 using Sureshot.Domain.Daily;
 using Sureshot.Domain.Programme;
+using Sureshot.Application.Performance;
 
 namespace Sureshot.Tests;
 
 [Collection("api")]
 public class ProgrammeTests(TestApp app)
 {
+    [Fact]
+    public void Performance_colour_follows_discipline_tasks_meetings_attendance_and_goal()
+    {
+        var targets = new Dictionary<string, decimal> { ["calls"] = 10, ["prospects"] = 2, ["meetings"] = 1, ["presentations"] = 1 };
+        IReadOnlyDictionary<string, decimal> Day(decimal calls, decimal pros, decimal meet, decimal pres) =>
+            new Dictionary<string, decimal> { ["calls"] = calls, ["prospects"] = pros, ["meetings"] = meet, ["presentations"] = pres };
+        var full = Enumerable.Range(0, 6).Select(_ => Day(10, 2, 1, 1)).ToList();
+        // Every measure met: green, nothing to focus on.
+        var g = PerformanceScoreService.Compute(new(95, targets, full, 6, 4, 4, 1_200_000, 40_000, 12, 365), 80, 50)!;
+        Assert.Equal("green", g.Band);
+        Assert.Null(g.Focus);
+        Assert.Null(g.ToNextBand);
+        Assert.Equal(new[] { "discipline", "tasks", "meetings", "attendance", "goal" }, g.Parts.Select(p => p.Key));
+        // Half the activity and half the sessions: orange, with the gap to green.
+        var half = Enumerable.Range(0, 6).Select(_ => Day(5, 1, 0.5m, 0.5m)).ToList();
+        var a = PerformanceScoreService.Compute(new(70, targets, half, 6, 4, 2, 0, 0, 12, 365), 80, 50)!;
+        Assert.Equal("amber", a.Band);
+        Assert.Equal(80 - a.Score, a.ToNextBand);
+        // Barely reporting, no sessions, nothing verified against a goal: red, and the focus is the weakest measure.
+        var r = PerformanceScoreService.Compute(new(20, targets, new List<IReadOnlyDictionary<string, decimal>> { Day(2, 0, 0, 0) }, 6, 3, 0, 1_200_000, 0, 60, 365), 80, 50)!;
+        Assert.Equal("red", r.Band);
+        Assert.Contains(r.Focus, new[] { "meetings", "attendance", "goal" });
+        // Nothing measurable yet: no colour at all.
+        Assert.Null(PerformanceScoreService.Compute(new(null, new Dictionary<string, decimal>(), [], 0, 0, 0, 0, 0, 1, 365), 80, 50));
+    }
+
     [Fact]
     public void Discipline_counts_reports_and_ignores_leave_and_holidays()
     {

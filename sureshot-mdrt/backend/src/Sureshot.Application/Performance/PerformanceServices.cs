@@ -292,10 +292,10 @@ public class NoticeService(IAppDbContext db, ICurrentUser current, IClock clock,
 public record NextAction(string Key, string Link);
 public record TodayView(int? ProgrammeDay, int TotalDays, DateOnly Today, DateOnly? Day1, NextAction? Primary, string ReportState, DateTimeOffset? Deadline,
     Dictionary<string, decimal> Today_Values, Dictionary<string, decimal> Targets, Discipline? Discipline, MdrtProgress? Progress,
-    List<EventDto> Events, int Unread, string AssessmentState, bool GoalsLocked, List<string> Features);
+    List<EventDto> Events, int Unread, string AssessmentState, bool GoalsLocked, List<string> Features, PerformanceView? Performance = null);
 
 public class HomeService(IAppDbContext db, ICurrentUser current, IClock clock, EnrolmentLookup enrolments, PlatformService platform,
-    DailyService daily, BusinessService business)
+    DailyService daily, BusinessService business, PerformanceScoreService performance)
 {
     /// <summary>Everything the home screen needs in one call, with a single next action so the agent never has to look for what to do.</summary>
     public async Task<TodayView> TodayAsync(CancellationToken ct = default)
@@ -343,16 +343,18 @@ public class HomeService(IAppDbContext db, ICurrentUser current, IClock clock, E
             : events.FirstOrDefault(x => x.Date == today && x.Kind == EventKind.Webinar && !x.Attended) is { } w ? new("webinar", $"/calendar?event={w.Id}")
             : On("academy") ? new("learn", "/learn") : null;
 
+        var perf = day is not null ? await performance.ForAsync(e, discipline, progress, ct) : null;
         return new TodayView(day, c.ProgrammeLengthDays, today, c.Day1Date, primary, reportState, deadline, values, targets, discipline, progress, events, unread,
-            assessmentState, goalsLocked, features);
+            assessmentState, goalsLocked, features, perf);
     }
 }
 
 public record Agent360(Guid AgentId, string Name, string? Mobile, string? Email, string Status, string? Cohort, int? ProgrammeDay, string? City, string? AgencyCode,
     ProfileDto? Skills, GoalVersionDto? Goal, Discipline? Discipline, MdrtProgress? Progress, List<ReportDto> RecentReports,
-    int LessonsCompleted, int OpenQueries, List<NoticeDto> Notices, List<LeaveDto> Leave, DateTimeOffset? LastSignIn);
+    int LessonsCompleted, int OpenQueries, List<NoticeDto> Notices, List<LeaveDto> Leave, DateTimeOffset? LastSignIn, PerformanceView? Performance = null);
 
-public class Agent360Service(IAppDbContext db, ICurrentUser current, IClock clock, AccessService access, AuditService audit, DailyService daily, BusinessService business)
+public class Agent360Service(IAppDbContext db, ICurrentUser current, IClock clock, AccessService access, AuditService audit, DailyService daily, BusinessService business,
+    PerformanceScoreService performance)
 {
     public async Task<Agent360> GetAsync(Guid agentId, CancellationToken ct = default)
     {
@@ -368,6 +370,7 @@ public class Agent360Service(IAppDbContext db, ICurrentUser current, IClock cloc
         GoalVersionDto? goal = null; Discipline? discipline = null; MdrtProgress? progress = null;
         var reports = new List<ReportDto>(); var leave = new List<LeaveDto>();
         int? day = null;
+        PerformanceView? perf = null;
         if (e is not null)
         {
             day = EnrolmentLookup.DayNumber(e.Cohort!, DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.UtcNow, TimeZoneInfo.FindSystemTimeZoneById(e.Cohort!.TimeZone)).DateTime));
@@ -378,6 +381,7 @@ public class Agent360Service(IAppDbContext db, ICurrentUser current, IClock cloc
             }
             discipline = await daily.DisciplineAsync(e, ct);
             progress = await business.ProgressAsync(e, ct);
+            perf = await performance.ForAsync(e, discipline, progress, ct);
             var rows = await db.DailyReports.AsNoTracking().Where(r => r.EnrolmentId == e.Id).OrderByDescending(r => r.Date).Take(14).ToListAsync(ct);
             reports = rows.Select(r => new ReportDto(r.Id, r.Date, r.ProgrammeDay, r.Values, r.Note, r.Status, r.SubmittedAt, false)).ToList();
             leave = (await db.LeaveRequests.AsNoTracking().Where(l => l.EnrolmentId == e.Id).OrderByDescending(l => l.From).Take(10).ToListAsync(ct))
@@ -391,7 +395,7 @@ public class Agent360Service(IAppDbContext db, ICurrentUser current, IClock cloc
         audit.Record("agent360.viewed", "user", agentId);
         await db.SaveChangesAsync(ct);
         return new Agent360(agentId, u.FullName, u.MobileE164, u.Email, u.Status.ToString(), e?.Cohort?.Name, day, profile?.City, profile?.AgencyCode,
-            skills, goal, discipline, progress, reports, lessons, queries, notices, leave, lastSignIn);
+            skills, goal, discipline, progress, reports, lessons, queries, notices, leave, lastSignIn, perf);
     }
 }
 
@@ -399,11 +403,12 @@ public class Agent360Service(IAppDbContext db, ICurrentUser current, IClock cloc
 
 public record ProgrammeSummary(int Agents, int ActiveToday, int ReportedToday, decimal ReportingRate, int AssessmentsDone, int GoalsLocked,
     decimal VerifiedPremium, int VerifiedPolicies, int PendingVerification, int OpenQueries, int PendingPosts, int PendingLeave, int AvgDiscipline,
-    Dictionary<string, decimal> ActivityLast7Days);
+    Dictionary<string, decimal> ActivityLast7Days, Dictionary<string, int>? Bands = null);
 public record AgentReportRow(Guid AgentId, string Name, string? Cohort, string? City, int? Discipline, int Streak, int Missed, decimal VerifiedPremium,
-    int VerifiedPolicies, decimal GoalPremium, int GoalPercent, string Assessment, bool GoalLocked, int Lessons);
+    int VerifiedPolicies, decimal GoalPremium, int GoalPercent, string Assessment, bool GoalLocked, int Lessons, int? Score = null, string? Band = null);
 
-public class ReportService(IAppDbContext db, ICurrentUser current, IClock clock, AccessService access, EnrolmentLookup enrolments, DailyService daily, BusinessService business)
+public class ReportService(IAppDbContext db, ICurrentUser current, IClock clock, AccessService access, EnrolmentLookup enrolments, DailyService daily, BusinessService business,
+    PerformanceScoreService performance)
 {
     private async Task<List<(Enrolment E, string Name, string? City)>> ScopeAsync(Guid? cohortId, CancellationToken ct)
     {
@@ -428,7 +433,13 @@ public class ReportService(IAppDbContext db, ICurrentUser current, IClock clock,
         var reportedToday = recent.Count(r => todayByEnrol.TryGetValue(r.EnrolmentId, out var t) && r.Date == t);
         var biz = await db.BusinessEntries.AsNoTracking().Where(b => ids.Contains(b.EnrolmentId)).ToListAsync(ct);
         var disciplines = new List<int>();
-        foreach (var s in scope) if ((await daily.DisciplineAsync(s.E, ct)).Score is { } sc) disciplines.Add(sc);
+        var bands = new Dictionary<string, int> { ["green"] = 0, ["amber"] = 0, ["red"] = 0 };
+        foreach (var s in scope)
+        {
+            var dsc = await daily.DisciplineAsync(s.E, ct);
+            if (dsc.Score is { } sc) disciplines.Add(sc);
+            if (await performance.ForAsync(s.E, dsc, await business.ProgressAsync(s.E, ct), ct) is { } pv) bands[pv.Band]++;
+        }
         var activity = DailyService.ActivityCodes.ToDictionary(k => k, k => recent.Sum(r => r.Values.GetValueOrDefault(k)));
         var dayStart = clock.UtcNow.AddHours(-24);
         return new ProgrammeSummary(scope.Count,
@@ -441,7 +452,7 @@ public class ReportService(IAppDbContext db, ICurrentUser current, IClock clock,
             await db.MentorQueries.CountAsync(q => userIds.Contains(q.AgentId) && q.Status == QueryStatus.Open, ct),
             await db.Posts.CountAsync(p => userIds.Contains(p.AuthorId) && p.Status == PostStatus.Pending, ct),
             await db.LeaveRequests.CountAsync(l => ids.Contains(l.EnrolmentId) && l.Status == LeaveStatus.Pending, ct),
-            disciplines.Count == 0 ? 0 : (int)Math.Round(disciplines.Average()), activity);
+            disciplines.Count == 0 ? 0 : (int)Math.Round(disciplines.Average()), activity, bands);
     }
 
     public async Task<List<AgentReportRow>> AgentsAsync(Guid? cohortId, CancellationToken ct = default)
@@ -457,9 +468,10 @@ public class ReportService(IAppDbContext db, ICurrentUser current, IClock clock,
             var d = await daily.DisciplineAsync(e, ct);
             var p = await business.ProgressAsync(e, ct);
             var a = submitted.FirstOrDefault(x => x.UserId == e.UserId);
+            var perf = await performance.ForAsync(e, d, p, ct);
             rows.Add(new AgentReportRow(e.UserId, name, e.Cohort?.Name, city, d.Score, d.Streak, d.Missed, p.Verified, p.VerifiedPolicies, p.GoalPremium, p.GoalPercent,
                 a is null ? "not_started" : a.Status == AttemptStatus.Submitted ? "done" : "in_progress",
-                await db.GoalCurrents.AnyAsync(g => g.EnrolmentId == e.Id, ct), lessons.GetValueOrDefault(e.UserId)));
+                await db.GoalCurrents.AnyAsync(g => g.EnrolmentId == e.Id, ct), lessons.GetValueOrDefault(e.UserId), perf?.Score, perf?.Band));
         }
         return rows;
     }
@@ -467,7 +479,7 @@ public class ReportService(IAppDbContext db, ICurrentUser current, IClock clock,
     public async Task<byte[]> AgentsCsvAsync(Guid? cohortId, CancellationToken ct = default)
     {
         var rows = await AgentsAsync(cohortId, ct);
-        var sb = new StringBuilder("name,cohort,city,discipline,streak,missed_days,verified_premium,verified_policies,goal_premium,goal_percent,assessment,goal_locked,lessons\n");
+        var sb = new StringBuilder("name,cohort,city,performance,band,discipline,streak,missed_days,verified_premium,verified_policies,goal_premium,goal_percent,assessment,goal_locked,lessons\n");
         static string Q(string? s)
         {
             if (s is null) return "";
@@ -475,7 +487,7 @@ public class ReportService(IAppDbContext db, ICurrentUser current, IClock clock,
             return s.IndexOfAny(new[] { ',', '"', '\n' }) >= 0 ? "\"" + s.Replace("\"", "\"\"") + "\"" : s;
         }
         foreach (var r in rows)
-            sb.AppendLine(string.Join(',', Q(r.Name), Q(r.Cohort), Q(r.City), r.Discipline, r.Streak, r.Missed, r.VerifiedPremium, r.VerifiedPolicies, r.GoalPremium,
+            sb.AppendLine(string.Join(',', Q(r.Name), Q(r.Cohort), Q(r.City), r.Score, r.Band, r.Discipline, r.Streak, r.Missed, r.VerifiedPremium, r.VerifiedPolicies, r.GoalPremium,
                 r.GoalPercent, r.Assessment, r.GoalLocked ? "yes" : "no", r.Lessons));
         return Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(sb.ToString())).ToArray();
     }

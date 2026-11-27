@@ -23,6 +23,12 @@ module behind a switch that stays off until its tests pass.
   staff and roles, cohorts with admin-set day 1, module switches, languages and translations, audit log
 - Acceptance tests AC-01 (import), AC-02 (onboarding gate) and AC-09 (scope isolation), plus security tests
 
+## Performance colours
+
+Each agent gets a score from 0 to 100: the average of discipline, daily tasks (calls, prospects and presentations against target over the last 7 working days), meetings against target, attendance at required sessions in the last 30 days, and verified premium against where the goal should be by today. Today only counts once it is reported.
+
+The agent app turns green at 80 or more, orange from 50 to 79 and red below 50. Admins change both lines in Settings (`performance.green_from`, `performance.amber_from`). Admins see the same colours on Today, Reports (lowest score first) and Agent 360.
+
 ## Run it locally
 
 Prerequisites: .NET 10 SDK, Node 22, PostgreSQL 16 (or `docker compose up -d`).

@@ -6,7 +6,8 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { api, Me } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 
-type AgentCtx = { me: Me; unread: number; refreshUnread: () => void; toast: (msg: string) => void; on: (feature: string) => boolean };
+export type Band = "green" | "amber" | "red";
+type AgentCtx = { me: Me; unread: number; refreshUnread: () => void; toast: (msg: string) => void; on: (feature: string) => boolean; band: Band | null; setBand: (b: Band | null) => void };
 const Ctx = createContext<AgentCtx | null>(null);
 export const useAgent = () => useContext(Ctx)!;
 
@@ -26,6 +27,9 @@ export function AgentShell({ me, children }: { me: Me; children: React.ReactNode
   const path = usePathname();
   const [unread, setUnread] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
+  // The whole app takes the agent's performance colour: green on track, orange average, red needs attention.
+  const [band, setBand] = useState<Band | null>(null);
+  useEffect(() => { api<{ performance?: { band: Band } }>("/v1/today").then((d) => setBand(d.performance?.band ?? null)).catch(() => undefined); }, []);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const refreshUnread = useCallback(() => {
@@ -44,8 +48,8 @@ export function AgentShell({ me, children }: { me: Me; children: React.ReactNode
   const immersive = path.startsWith("/assessment") || path.startsWith("/learn/lesson");
 
   return (
-    <Ctx.Provider value={{ me, unread, refreshUnread, toast, on }}>
-      <div className="app">
+    <Ctx.Provider value={{ me, unread, refreshUnread, toast, on, band, setBand }}>
+      <div className="app" data-perf={band ?? undefined}>
         {!immersive && (
           <header className="topbar">
             <div className="brand">SURESHOT <span>MDRT</span></div>
@@ -61,7 +65,7 @@ export function AgentShell({ me, children }: { me: Me; children: React.ReactNode
         {children}
       </div>
       {!immersive && (
-        <div className="tabbar">
+        <div className="tabbar" data-perf={band ?? undefined}>
           <nav aria-label="Main">
             {TABS.map((tab) => (
               <Link key={tab.href} href={tab.href} className={path.startsWith(tab.href) ? "on" : ""} aria-current={path.startsWith(tab.href) ? "page" : undefined}>

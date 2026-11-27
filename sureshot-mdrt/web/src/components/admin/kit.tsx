@@ -72,3 +72,11 @@ export function CohortPicker({ value, onChange, allLabel = "All cohorts" }: { va
     </select>
   );
 }
+
+export type Band = "green" | "amber" | "red";
+export const BAND_LABEL: Record<Band, string> = { green: "On track", amber: "Average", red: "Needs attention" };
+/** Coloured performance pill used in every admin list, so a coordinator sees who needs help at a glance. */
+export function PerfBadge({ score, band }: { score?: number | null; band?: Band | null }) {
+  if (score == null || !band) return <span className="muted">–</span>;
+  return <span className={`perf-badge ${band}`} title={BAND_LABEL[band]}>{score}</span>;
+}

@@ -12,7 +12,7 @@ import { allowed, NAV } from "@/components/admin/nav";
 
 type Summary = { agents: number; activeToday: number; reportedToday: number; reportingRate: number; assessmentsDone: number; goalsLocked: number;
   verifiedPremium: number; verifiedPolicies: number; pendingVerification: number; openQueries: number; pendingPosts: number; pendingLeave: number; avgDiscipline: number;
-  activityLast7Days: Record<string, number> };
+  activityLast7Days: Record<string, number>; bands?: Record<"green" | "amber" | "red", number> };
 type Row = { agentId: string; agentName: string; cohort?: string; score?: number; streak: number; missed: number; lastReport?: string; reportedToday: boolean };
 
 /** Start of the admin day: what needs a decision, and who needs a nudge, each one click away. */
@@ -54,6 +54,13 @@ export default function AdminDashboard() {
           <Link key={x.label} href={x.href}><span className={`ic ${x.tone}`}><Icon name={x.icon} size={22} /></span><div><div className={`n ${x.n ? "hot" : ""}`}>{x.n}</div><div className="muted">{x.label}</div></div></Link>
         ))}
       </div>
+      {s?.bands && (
+        <div className="bands">
+          <Link href="/admin/reports" className="green"><b>{s.bands.green}</b><div><strong>On track</strong><div className="muted">agents in green</div></div></Link>
+          <Link href="/admin/reports" className="amber"><b>{s.bands.amber}</b><div><strong>Average</strong><div className="muted">agents in orange</div></div></Link>
+          <Link href="/admin/reports" className="red"><b>{s.bands.red}</b><div><strong>Needs attention</strong><div className="muted">agents in red</div></div></Link>
+        </div>
+      )}
       {s && (
         <div className="kpis">
           <div className="card kpi"><div className="muted">Reported today</div><div className="value">{s.reportedToday}/{s.agents}</div><div className="muted">{s.reportingRate}%</div></div>
