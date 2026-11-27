@@ -67,6 +67,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<BusinessEntry> BusinessEntries => Set<BusinessEntry>();
     public DbSet<Competition> Competitions => Set<Competition>();
     public DbSet<Notice> Notices => Set<Notice>();
+    public DbSet<TaskDefinition> TaskDefinitions => Set<TaskDefinition>();
+    public DbSet<TaskEntry> TaskEntries => Set<TaskEntry>();
+    public DbSet<ReportCorrection> ReportCorrections => Set<ReportCorrection>();
     public DbSet<AccountabilityPolicy> AccountabilityPolicies => Set<AccountabilityPolicy>();
     public DbSet<AccountabilityCase> AccountabilityCases => Set<AccountabilityCase>();
     public DbSet<CaseEvidence> CaseEvidence => Set<CaseEvidence>();
@@ -362,6 +365,28 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<Competition>(e => e.ToTable("competitions", "performance"));
         b.Entity<Notice>(e => { e.ToTable("notices", "performance"); e.HasIndex(x => x.AgentId); });
         ConfigureGovernance(b);
+        b.Entity<TaskDefinition>(e =>
+        {
+            e.ToTable("task_definitions", "daily");
+            e.HasIndex(x => new { x.CohortId, x.Code }).IsUnique().AreNullsDistinct(false);
+            e.Property(x => x.TitleI18n).HasJson();
+            e.Property(x => x.Days).HasJson();
+            e.ToTable(t => t.HasCheckConstraint("ck_task_weight", "weight > 0"));
+        });
+        b.Entity<TaskEntry>(e =>
+        {
+            e.ToTable("task_entries", "daily");
+            e.HasIndex(x => new { x.EnrolmentId, x.Date, x.TaskId }).IsUnique();
+            e.HasOne<Enrolment>().WithMany().HasForeignKey(x => x.EnrolmentId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<TaskDefinition>().WithMany().HasForeignKey(x => x.TaskId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<ReportCorrection>(e =>
+        {
+            e.ToTable("report_corrections", "daily");
+            e.HasIndex(x => new { x.EnrolmentId, x.Date });
+            e.Property(x => x.Proposed).HasJson();
+            e.Property(x => x.Original).HasJson();
+        });
     }
 
     private static void ConfigureGovernance(ModelBuilder b)

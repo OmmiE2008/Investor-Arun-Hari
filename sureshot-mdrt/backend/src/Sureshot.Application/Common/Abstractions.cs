@@ -65,6 +65,9 @@ public interface IAppDbContext
     DbSet<BusinessEntry> BusinessEntries { get; }
     DbSet<Competition> Competitions { get; }
     DbSet<Notice> Notices { get; }
+    DbSet<TaskDefinition> TaskDefinitions { get; }
+    DbSet<TaskEntry> TaskEntries { get; }
+    DbSet<ReportCorrection> ReportCorrections { get; }
     DbSet<AccountabilityPolicy> AccountabilityPolicies { get; }
     DbSet<AccountabilityCase> AccountabilityCases { get; }
     DbSet<CaseEvidence> CaseEvidence { get; }

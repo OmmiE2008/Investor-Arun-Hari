@@ -64,6 +64,6 @@ public static class Permissions
         TranslationsManage, ConsentManage, AssessmentConfigure, AssessmentReopen, GoalsConfigure, GoalsResetApprove,
         CalendarManage, LeaveApprove, NotifySend, AcademyManage, CommunityModerate, ContentManage, CompetitionsManage,
         BusinessVerify, NoticesManage, ReportsExport, GroupsManage, AccountabilityPolicies, AccountabilityCases,
-        AccountabilityDecide, RewardsApprove, AlertsManage, WebinarsManage, MdrtConfigure, PrivacyRequests,
+        AccountabilityDecide, RewardsApprove, WebinarsManage, MdrtConfigure, PrivacyRequests,
     };
 }

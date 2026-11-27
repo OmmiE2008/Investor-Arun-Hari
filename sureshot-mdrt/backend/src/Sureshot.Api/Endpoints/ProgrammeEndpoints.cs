@@ -4,6 +4,7 @@ using Sureshot.Application.Common;
 using Sureshot.Application.Daily;
 using Sureshot.Application.Learning;
 using Sureshot.Application.Performance;
+using Sureshot.Application.Programme;
 using Sureshot.Domain.Daily;
 using Sureshot.Domain.Learning;
 using Sureshot.Domain.Performance;
@@ -40,8 +41,14 @@ public static class ProgrammeEndpoints
         d.MapGet("/reports", (int? days, DailyService svc, CancellationToken ct) => svc.MyReportsAsync(days ?? 30, ct));
         d.MapGet("/calendar", (DateOnly from, DateOnly to, DailyService svc, CancellationToken ct) => svc.MyCalendarAsync(from, to, ct));
         d.MapPost("/events/{id:guid}/attend", async (Guid id, DailyService svc, CancellationToken ct) => new { joinUrl = await svc.AttendAsync(id, ct) });
+        d.MapGet("/tasks", (DateOnly? date, DailyService svc, CancellationToken ct) => svc.MyTasksAsync(date, ct));
+        d.MapPut("/tasks", (SaveTasksRequest req, DailyService svc, CancellationToken ct) => svc.SaveTasksAsync(req, ct));
+        d.MapGet("/discipline", async (DailyService svc, EnrolmentLookup en, ICurrentUser me, CancellationToken ct) => await svc.DisciplineAsync(await en.RequireActiveAsync(me.RequireUserId(), ct), ct));
+        d.MapGet("/corrections", (DailyService svc, CancellationToken ct) => svc.MyCorrectionsAsync(ct));
+        d.MapPost("/corrections", (CorrectionInput req, DailyService svc, CancellationToken ct) => svc.RequestCorrectionAsync(req, ct));
         var leave = Agent(app, "/v1/leave", "Leave", "leave");
         leave.MapGet("", (DailyService svc, CancellationToken ct) => svc.MyLeaveAsync(ct));
+        leave.MapGet("/balance", (DailyService svc, CancellationToken ct) => svc.MyLeaveBalanceAsync(ct));
         leave.MapPost("", (LeaveInput req, DailyService svc, CancellationToken ct) => svc.RequestLeaveAsync(req, ct));
         leave.MapPost("/{id:guid}/cancel", async (Guid id, DailyService svc, CancellationToken ct) => { await svc.CancelLeaveAsync(id, ct); return Results.NoContent(); });
 
@@ -54,6 +61,13 @@ public static class ProgrammeEndpoints
         ad.MapGet("/leave", (LeaveStatus? status, DailyService svc, CancellationToken ct) => svc.ListLeaveAsync(status, ct));
         ad.MapPost("/leave/{id:guid}/approve", (Guid id, DecisionRequest req, DailyService svc, CancellationToken ct) => svc.DecideLeaveAsync(id, true, req.Note, ct));
         ad.MapPost("/leave/{id:guid}/reject", (Guid id, DecisionRequest req, DailyService svc, CancellationToken ct) => svc.DecideLeaveAsync(id, false, req.Note, ct));
+        ad.MapPost("/leave/emergency", (EmergencyLeaveRequest req, DailyService svc, CancellationToken ct) => svc.EmergencyLeaveAsync(req, ct));
+        ad.MapGet("/tasks", (Guid? cohortId, DailyService svc, CancellationToken ct) => svc.ListTaskDefinitionsAsync(cohortId, ct));
+        ad.MapPost("/tasks", (SaveTaskDefinitionRequest req, DailyService svc, CancellationToken ct) => svc.SaveTaskDefinitionAsync(null, req, ct));
+        ad.MapPut("/tasks/{id:guid}", (Guid id, SaveTaskDefinitionRequest req, DailyService svc, CancellationToken ct) => svc.SaveTaskDefinitionAsync(id, req, ct));
+        ad.MapGet("/corrections", (CorrectionStatus? status, DailyService svc, CancellationToken ct) => svc.ListCorrectionsAsync(status, ct));
+        ad.MapPost("/corrections/{id:guid}/approve", (Guid id, DecisionRequest req, DailyService svc, CancellationToken ct) => svc.DecideCorrectionAsync(id, true, req.Note, ct));
+        ad.MapPost("/corrections/{id:guid}/reject", (Guid id, DecisionRequest req, DailyService svc, CancellationToken ct) => svc.DecideCorrectionAsync(id, false, req.Note, ct));
 
         // Academy
         var ac = Agent(app, "/v1/academy", "Academy", "academy");

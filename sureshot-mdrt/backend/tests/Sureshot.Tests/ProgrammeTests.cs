@@ -36,24 +36,76 @@ public class ProgrammeTests(TestApp app)
         Assert.Null(PerformanceScoreService.Compute(new(null, new Dictionary<string, decimal>(), [], 0, 0, 0, 0, 0, 1, 365), 80, 50));
     }
 
+    private static TaskDefinition T(string code, TaskType type, decimal weight, string? activity = null, decimal? target = null, int cap = 100) =>
+        new() { Code = code, Title = code, Type = type, Weight = weight, ActivityCode = activity, Target = target, MaxCreditPercent = cap, Days = new() { 1, 2, 3, 4, 5, 6, 7 } };
+
     [Fact]
-    public void Discipline_counts_reports_and_ignores_leave_and_holidays()
+    public void Discipline_matches_the_blueprint_worked_example()
     {
-        var day1 = new DateOnly(2027, 1, 1);
+        // Blueprint 8.3: planning 1 done, prospecting 2 done, meetings 2 half, follow-ups 2 missed, learning 1 done, review 1 done = 6 / 9 = 66.7%.
+        var day = new DateOnly(2027, 1, 12);
+        var tasks = new List<TaskDefinition>
+        {
+            T("plan", TaskType.Checkbox, 1), T("prospects", TaskType.Numeric, 2, "prospects"), T("meetings", TaskType.Numeric, 2, "meetings"),
+            T("followups", TaskType.Numeric, 2, "followups", 3), T("learning", TaskType.Duration, 1, null, 20), T("review", TaskType.Notes, 1),
+        };
+        var report = new DailyReport { Date = day, Values = new() { ["prospects"] = 6, ["meetings"] = 1, ["followups"] = 0 } };
+        var entries = new List<TaskEntry>
+        {
+            new() { Date = day, TaskId = tasks[0].Id, Done = true },
+            new() { Date = day, TaskId = tasks[4].Id, Value = 25 },
+            new() { Date = day, TaskId = tasks[5].Id, Notes = "Referrals worked; call earlier tomorrow." },
+        };
+        var targets = new Dictionary<string, decimal> { ["prospects"] = 5, ["meetings"] = 2 };
+        var results = DailyService.DayResults(day, report, entries, tasks, targets);
+        var sum = DisciplineCalculator.Sum(results);
+        Assert.Equal(6m, sum.Earned);   // prospects 6/5 is capped at 100%, learning 25/20 too
+        Assert.Equal(9m, sum.Possible);
+        Assert.Equal(67, sum.Percent);
+        // A task allowed to overachieve can give more than its weight; a task with no target is not applicable.
+        var over = T("calls", TaskType.Numeric, 1, "calls", 10, cap: 150);
+        var none = T("policies", TaskType.Numeric, 1, "policies");
+        var r2 = DailyService.DayResults(day, new DailyReport { Date = day, Values = new() { ["calls"] = 20, ["policies"] = 1 } }, new List<TaskEntry>(), new List<TaskDefinition> { over, none }, new Dictionary<string, decimal>());
+        Assert.Equal(1.5m, r2.Single(r => r.Code == "calls").Completion);
+        Assert.False(r2.Single(r => r.Code == "policies").Applicable);
+        // Nothing applicable reads "not applicable", never 0%.
+        Assert.Null(DisciplineCalculator.Sum(r2.Where(r => r.Code == "policies")).Percent);
+    }
+
+    [Fact]
+    public void Discipline_excludes_leave_holidays_and_open_days_and_sums_periods()
+    {
+        var day1 = new DateOnly(2027, 1, 4); // Monday
         var c = new Cohort { Day1Date = day1, TimeZone = "Asia/Kolkata", DailyReportCutoff = new TimeOnly(23, 59), ReportGraceMinutes = 120 };
-        var today = day1.AddDays(9); // day 10, still open
+        var today = day1.AddDays(9); // Wednesday of week 2, still open
         var now = DailyService.Cutoff(c, today).AddHours(-5);
+        var calls = T("calls", TaskType.Numeric, 2, "calls", 10);
+        var plan = T("plan", TaskType.Checkbox, 1);
+        var tasks = new List<TaskDefinition> { calls, plan };
         var reports = new List<DailyReport>();
-        // Reported days 1-5 on time with half of target calls, day 6 late, days 7-8 off (leave), day 9 missed.
-        for (var i = 0; i < 5; i++) reports.Add(new DailyReport { Date = day1.AddDays(i), Values = new() { ["calls"] = 5 } });
-        reports.Add(new DailyReport { Date = day1.AddDays(5), Status = ReportStatus.Late, Values = new() { ["calls"] = 10 } });
+        var entries = new List<TaskEntry>();
+        // Days 1-5 full marks; day 6 late with half the calls; days 7-8 approved leave (would score 0); day 9 missed; day 10 open.
+        for (var i = 0; i < 5; i++)
+        {
+            reports.Add(new DailyReport { Date = day1.AddDays(i), Values = new() { ["calls"] = 10 } });
+            entries.Add(new TaskEntry { Date = day1.AddDays(i), TaskId = plan.Id, Done = true });
+        }
+        reports.Add(new DailyReport { Date = day1.AddDays(5), Status = ReportStatus.Late, Values = new() { ["calls"] = 5 } });
         var off = new HashSet<DateOnly> { day1.AddDays(6), day1.AddDays(7) };
-        var d = DailyService.ComputeDiscipline(c, today, now, reports, off, new Dictionary<string, decimal> { ["calls"] = 10 }, 60);
+        var d = DailyService.ComputeDiscipline(c, today, now, reports, entries, tasks, off, new Dictionary<string, decimal>());
+        // Counted days: 1-6 and 9 → earned 5×3 + 1 + 0 = 16 of 7×3 = 21 → 76%.
         Assert.Equal(7, d.EligibleDays);
         Assert.Equal((5, 1, 1), (d.OnTime, d.Late, d.Missed));
-        Assert.Equal(0, d.Streak); // day 9 missed breaks the streak; open day 10 is not counted
-        // reporting (5 + 0.5)/7 = 0.786; activity (5×0.5 + 1)/7 = 0.5 → 0.6×0.786 + 0.4×0.5 = 0.671
-        Assert.Equal(67, d.Score);
+        Assert.Equal(76, d.Score);
+        Assert.Equal(16m, d.Earned);
+        Assert.Equal(21m, d.Possible);
+        Assert.Equal(0, d.Streak);
+        // Week 2 so far is only day 9 (missed): 0 of 3. Today has nothing recorded: 0 of 3 (shown, not counted overall).
+        Assert.Equal(0, d.Week);
+        Assert.Equal(0, d.Today);
+        Assert.Contains(d.MissedTasks!, m => m.Date == day1.AddDays(8) && m.Code == "calls");
+        // Not a simple average of daily percentages: day 6 scored 2 of 3 but carries the same weight as the others.
+        Assert.Equal(76, (int)Math.Round(100m * 16 / 21));
     }
 
     [Fact]

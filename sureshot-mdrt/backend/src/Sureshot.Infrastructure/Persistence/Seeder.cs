@@ -96,6 +96,7 @@ public class Seeder(AppDbContext db, IPasswordService passwords, IConfiguration 
         await SeedGoalMetricsAsync(ct);
         await SeedCoachingRulesAsync(ct);
         await SeedAchievementsAsync(ct);
+        await SeedTasksAsync(ct);
         await SeedQuestionBankAsync(now, ct);
         await SeedSuperAdminAsync(now, ct);
         if (config.GetValue<bool>("Seed:DemoCohort"))
@@ -149,6 +150,41 @@ public class Seeder(AppDbContext db, IPasswordService passwords, IConfiguration 
         var all = string.Join(',', Permissions.All);
         if (knownSetting is null) db.SystemSettings.Add(new SystemSetting { Key = "seed.known_permissions", Value = all, UpdatedAt = clock.UtcNow });
         else { knownSetting.Value = all; knownSetting.UpdatedAt = clock.UtcNow; }
+        await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Starter daily routine from the brief (morning, afternoon, evening, weekly and monthly). Every row is admin-editable;
+    /// numbers linked to an activity take their target from the agent's own goal.
+    /// </summary>
+    private async Task SeedTasksAsync(CancellationToken ct)
+    {
+        if (await db.TaskDefinitions.AnyAsync(ct)) return;
+        var m = TaskSection.Morning; var a = TaskSection.Afternoon; var ev = TaskSection.Evening;
+        var rows = new (string Code, string Title, TaskSection S, TaskType T, TaskFrequency F, string? Act, decimal? Target, string? Unit, decimal W, TaskPriority P, int Due)[]
+        {
+            ("plan_day", "Morning planning", m, TaskType.Checkbox, TaskFrequency.Daily, null, null, null, 1, TaskPriority.High, 930),
+            ("review_targets", "Review today's targets", m, TaskType.Checkbox, TaskFrequency.Daily, null, null, null, 1, TaskPriority.Normal, 930),
+            ("prospects", "Identify new prospects", m, TaskType.Numeric, TaskFrequency.Daily, "prospects", null, "prospects", 2, TaskPriority.High, 1200),
+            ("calls", "New prospect calls", m, TaskType.Numeric, TaskFrequency.Daily, "calls", null, "calls", 2, TaskPriority.High, 1300),
+            ("followups", "Follow-ups", a, TaskType.Numeric, TaskFrequency.Daily, "followups", 3, "follow-ups", 2, TaskPriority.Normal, 1700),
+            ("meetings", "Customer meetings", a, TaskType.Numeric, TaskFrequency.Daily, "meetings", null, "meetings", 2, TaskPriority.High, 1800),
+            ("presentations", "Presentations and proposals", a, TaskType.Numeric, TaskFrequency.Daily, "presentations", null, "presentations", 2, TaskPriority.Normal, 1800),
+            ("servicing", "Customer servicing", a, TaskType.Checkbox, TaskFrequency.Daily, null, null, null, 1, TaskPriority.Normal, 1800),
+            ("learning", "Learning", ev, TaskType.Duration, TaskFrequency.Daily, null, 20, "minutes", 1, TaskPriority.Normal, 2100),
+            ("daily_review", "Daily review: what worked, what to change", ev, TaskType.Notes, TaskFrequency.Daily, null, null, null, 1, TaskPriority.Normal, 2200),
+            ("plan_tomorrow", "Plan tomorrow", ev, TaskType.Checkbox, TaskFrequency.Daily, null, null, null, 1, TaskPriority.Normal, 2230),
+            ("weekly_review", "Weekly review against your goal", ev, TaskType.Notes, TaskFrequency.Weekly, null, null, null, 2, TaskPriority.High, 2000),
+            ("monthly_review", "Monthly goal review", ev, TaskType.Notes, TaskFrequency.Monthly, null, null, null, 2, TaskPriority.High, 2000),
+        };
+        var i = 0;
+        foreach (var r in rows)
+            db.TaskDefinitions.Add(new TaskDefinition
+            {
+                Code = r.Code, Title = r.Title, Section = r.S, Type = r.T, Frequency = r.F, ActivityCode = r.Act, Target = r.Target, Unit = r.Unit, Weight = r.W,
+                Priority = r.P, DueTime = new TimeOnly(r.Due / 100, r.Due % 100), SortOrder = i++,
+                Days = r.F == TaskFrequency.Weekly ? new() { 6 } : new() { 1, 2, 3, 4, 5, 6 }, DayOfMonth = r.F == TaskFrequency.Monthly ? 31 : null,
+            });
         await db.SaveChangesAsync(ct);
     }
 
