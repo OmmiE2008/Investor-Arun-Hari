@@ -22,7 +22,12 @@ public record BusinessDto(Guid Id, Guid AgentId, string AgentName, DateOnly Date
     decimal FirstYearPremium, decimal? SumAssured, VerificationStatus Status, DateTimeOffset ReportedAt, string? Note);
 public record ReportBusinessRequest(DateOnly Date, string PolicyNumber, string CustomerInitials, string PlanName, decimal FirstYearPremium, decimal? SumAssured);
 public record VerifyRequest(bool Verify, string? Note);
-public record MdrtProgress(decimal Target, bool TargetSet, decimal Verified, decimal Pending, int VerifiedPolicies, int Percent, decimal GoalPremium, int GoalPercent);
+/// <summary>
+/// Progress toward MDRT. The target comes from the MDRT criterion for the year when one exists (CriterionVerified says whether it was
+/// checked against the official source), otherwise from the mdrt.target_premium setting. Run rate and projection use verified premium only.
+/// </summary>
+public record MdrtProgress(decimal Target, bool TargetSet, decimal Verified, decimal Pending, int VerifiedPolicies, int Percent, decimal GoalPremium, int GoalPercent,
+    bool CriterionVerified = false, int? CriterionYear = null, string? CriterionSource = null, decimal Gap = 0, decimal RunRatePerMonth = 0, decimal ProjectedYearEnd = 0);
 
 public class BusinessService(IAppDbContext db, ICurrentUser current, IClock clock, AccessService access, AuditService audit,
     EnrolmentLookup enrolments, SettingsService settings, NotificationService notifications)
@@ -60,15 +65,23 @@ public class BusinessService(IAppDbContext db, ICurrentUser current, IClock cloc
     public async Task<MdrtProgress> ProgressAsync(Enrolment e, CancellationToken ct)
     {
         var rows = await db.BusinessEntries.AsNoTracking().Where(b => b.EnrolmentId == e.Id && b.Status != VerificationStatus.Rejected).ToListAsync(ct);
-        var target = decimal.TryParse(await settings.GetAsync("mdrt.target_premium", ct), out var t) ? t : 0;
+        var year = DateOnly.FromDateTime(clock.UtcNow.UtcDateTime).Year;
+        var criterion = await db.MdrtCriteria.AsNoTracking().Where(c => c.Basis == Domain.Intelligence.MdrtBasis.FirstYearPremium && (c.Year == year || c.Year == year + 1))
+            .OrderByDescending(c => c.Verified).ThenBy(c => c.Year).FirstOrDefaultAsync(ct);
+        var target = criterion?.Threshold ?? (decimal.TryParse(await settings.GetAsync("mdrt.target_premium", ct), out var t) ? t : 0);
         var verified = rows.Where(b => b.Status == VerificationStatus.Verified).Sum(b => b.FirstYearPremium);
         var pending = rows.Where(b => b.Status == VerificationStatus.Pending).Sum(b => b.FirstYearPremium);
         var goal = await db.GoalCurrents.AsNoTracking().Where(c => c.EnrolmentId == e.Id).Join(db.GoalVersions, c => c.GoalVersionId, v => v.Id, (c, v) => v.Values)
             .FirstOrDefaultAsync(ct);
         var goalPremium = goal?.GetValueOrDefault("annual_fyp") ?? 0;
+        var cohort = e.Cohort ?? await db.Cohorts.AsNoTracking().FirstAsync(c => c.Id == e.CohortId, ct);
+        var elapsedDays = cohort.Day1Date is { } d1 ? Math.Max(1, DateOnly.FromDateTime(clock.UtcNow.UtcDateTime).DayNumber - d1.DayNumber + 1) : 0;
+        var perMonth = elapsedDays > 0 ? Math.Round(verified / elapsedDays * 30.4m, 0) : 0;
+        var projected = elapsedDays > 0 ? Math.Round(verified / elapsedDays * cohort.ProgrammeLengthDays, 0) : 0;
         return new MdrtProgress(target, target > 0, verified, pending, rows.Count(b => b.Status == VerificationStatus.Verified),
             target > 0 ? (int)Math.Min(100, Math.Round(100 * verified / target)) : 0, goalPremium,
-            goalPremium > 0 ? (int)Math.Min(100, Math.Round(100 * verified / goalPremium)) : 0);
+            goalPremium > 0 ? (int)Math.Min(100, Math.Round(100 * verified / goalPremium)) : 0,
+            criterion?.Verified ?? false, criterion?.Year, criterion?.Source, Math.Max(0, target - verified), perMonth, projected);
     }
 
     public async Task<List<BusinessDto>> QueueAsync(VerificationStatus? status, CancellationToken ct = default)

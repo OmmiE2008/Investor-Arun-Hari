@@ -1,3 +1,4 @@
+using Sureshot.Domain.Intelligence;
 using Sureshot.Domain.Files;
 using Sureshot.Domain.Engagement;
 using Sureshot.Domain.Governance;
@@ -97,6 +98,10 @@ public interface IAppDbContext
     DbSet<PostComment> PostComments { get; }
     DbSet<ContentReport> ContentReports { get; }
     DbSet<ContentEvent> ContentEvents { get; }
+    DbSet<InterventionAlert> InterventionAlerts { get; }
+    DbSet<DevelopmentPlan> DevelopmentPlans { get; }
+    DbSet<MdrtCriterion> MdrtCriteria { get; }
+    DbSet<PrivateMotivation> PrivateMotivations { get; }
 
     DatabaseFacade Database { get; }
     Task<int> SaveChangesAsync(CancellationToken ct = default);

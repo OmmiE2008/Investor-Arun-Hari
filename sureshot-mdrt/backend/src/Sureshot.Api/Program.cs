@@ -125,6 +125,7 @@ app.MapProgramme();
 app.MapGovernance();
 app.MapEngagement();
 app.MapLearning();
+app.MapIntelligence();
 
 if (config.GetValue("Database:MigrateOnStartup", false))
 {

@@ -1,3 +1,4 @@
+using Sureshot.Application.Intelligence;
 using Sureshot.Application.Files;
 using Sureshot.Infrastructure.Storage;
 using Sureshot.Application.Engagement;
@@ -93,6 +94,7 @@ public static class DependencyInjection
         services.AddSingleton<IUrlSigner, UrlSigner>();
         services.AddScoped<FileService>();
         services.AddScoped<WebinarService>();
+        services.AddScoped<IntelligenceService>();
         services.AddScoped<Seeder>();
         return services;
     }

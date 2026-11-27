@@ -4,6 +4,7 @@ using Sureshot.Application.Daily;
 using Sureshot.Application.Engagement;
 using Sureshot.Application.Governance;
 using Sureshot.Application.Learning;
+using Sureshot.Application.Intelligence;
 using Sureshot.Application.Programme;
 using Sureshot.Domain.Identity;
 
@@ -12,7 +13,7 @@ namespace Sureshot.Api.Infrastructure;
 /// <summary>
 /// Background jobs, every five minutes: report reminders, due motivation campaigns, webinar reminders, query SLA escalation,
 /// content publication and expiry, and the delivery queue.
-/// Once a day (after 01:00 India time): rule-based group refresh and achievement evaluation.
+/// Once a day (after 01:00 India time): early-warning alerts, rule-based group refresh and achievement evaluation.
 /// Turn off with Workers:Enabled=false (tests do).
 /// </summary>
 public class ReminderWorker(IServiceScopeFactory scopes, ILogger<ReminderWorker> log) : BackgroundService
@@ -35,6 +36,7 @@ public class ReminderWorker(IServiceScopeFactory scopes, ILogger<ReminderWorker>
             if (today != lastDaily && ist.Hour >= 1)
             {
                 lastDaily = today;
+                await Step("early-warning alerts", async sp => await sp.GetRequiredService<IntelligenceService>().ScanAlertsAsync(stoppingToken));
                 await Step("group refresh", async sp => await sp.GetRequiredService<GroupService>().RefreshAllAsync(stoppingToken));
                 await Step("achievements", async sp =>
                 {

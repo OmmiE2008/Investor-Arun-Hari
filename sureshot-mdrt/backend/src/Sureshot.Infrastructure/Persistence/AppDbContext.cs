@@ -1,3 +1,4 @@
+using Sureshot.Domain.Intelligence;
 using Sureshot.Domain.Files;
 using Sureshot.Domain.Engagement;
 using Sureshot.Domain.Governance;
@@ -74,6 +75,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<PostComment> PostComments => Set<PostComment>();
     public DbSet<ContentReport> ContentReports => Set<ContentReport>();
     public DbSet<ContentEvent> ContentEvents => Set<ContentEvent>();
+    public DbSet<InterventionAlert> InterventionAlerts => Set<InterventionAlert>();
+    public DbSet<DevelopmentPlan> DevelopmentPlans => Set<DevelopmentPlan>();
+    public DbSet<MdrtCriterion> MdrtCriteria => Set<MdrtCriterion>();
+    public DbSet<PrivateMotivation> PrivateMotivations => Set<PrivateMotivation>();
     public DbSet<BusinessEntry> BusinessEntries => Set<BusinessEntry>();
     public DbSet<Competition> Competitions => Set<Competition>();
     public DbSet<Notice> Notices => Set<Notice>();
@@ -416,6 +421,21 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<Notice>(e => { e.ToTable("notices", "performance"); e.HasIndex(x => x.AgentId); });
         ConfigureGovernance(b);
         ConfigureEngagement(b);
+        b.Entity<InterventionAlert>(e =>
+        {
+            e.ToTable("alerts", "intelligence");
+            e.HasIndex(x => x.DedupKey).IsUnique();
+            e.HasIndex(x => new { x.AgentId, x.Status });
+            e.HasIndex(x => new { x.AssignedTo, x.Status });
+        });
+        b.Entity<DevelopmentPlan>(e => { e.ToTable("development_plans", "intelligence"); e.HasIndex(x => x.AgentId).IsUnique(); e.Property(x => x.Items).HasJson(); });
+        b.Entity<MdrtCriterion>(e =>
+        {
+            e.ToTable("mdrt_criteria", "intelligence");
+            e.HasIndex(x => new { x.Year, x.Basis }).IsUnique();
+            e.ToTable(t => t.HasCheckConstraint("ck_mdrt_threshold", "threshold > 0"));
+        });
+        b.Entity<PrivateMotivation>(e => { e.ToTable("private_motivations", "intelligence"); e.HasKey(x => x.UserId); e.Property(x => x.Goals).HasJson(); });
         b.Entity<TaskDefinition>(e =>
         {
             e.ToTable("task_definitions", "daily");
