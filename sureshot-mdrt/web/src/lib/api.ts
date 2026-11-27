@@ -67,6 +67,19 @@ export async function api<T = unknown>(path: string, init: RequestInit & { json?
   return (type.includes("json") ? res.json() : res.text()) as Promise<T>;
 }
 
+/** Downloads a file (CSV, Excel, JSON) through the proxy with the session token. */
+export async function apiBlob(path: string, retry = true): Promise<Blob> {
+  const headers = new Headers();
+  if (accessToken) headers.set("authorization", `Bearer ${accessToken}`);
+  const res = await fetch(`/api/proxy${path}`, { headers });
+  if (res.status === 401 && retry && (await refreshSession())) return apiBlob(path, false);
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new ApiError(res.status, data.code ?? "error", data.message ?? "Something went wrong.", data.details);
+  }
+  return res.blob();
+}
+
 export async function logout() {
   await fetch("/api/proxy/v1/auth/logout", { method: "POST" }).catch(() => undefined);
   clearSession();

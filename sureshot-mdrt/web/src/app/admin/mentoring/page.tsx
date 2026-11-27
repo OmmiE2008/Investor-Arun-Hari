@@ -6,8 +6,11 @@ import { api } from "@/lib/api";
 import { Agent360Drawer } from "@/components/admin/agent360";
 import { Tabs, useAdminLoad, when } from "@/components/admin/kit";
 
-type Msg = { id: string; authorName: string; fromAgent: boolean; body: string; at: string };
-type Query = { id: string; agentId: string; agentName: string; category: string; subject: string; status: "Open" | "Answered" | "Closed"; assignedName?: string; createdAt: string; updatedAt: string; messages: Msg[] };
+type Msg = { id: string; authorName: string; fromAgent: boolean; body: string; at: string; internal?: boolean };
+type Status = "Open" | "Assigned" | "InProgress" | "Answered" | "Resolved" | "Closed";
+type Query = { id: string; ticket: string; agentId: string; agentName: string; category: string; subject: string; status: Status; priority: "Low" | "Normal" | "High" | "Urgent";
+  assignedName?: string; assignmentReason?: string; createdAt: string; updatedAt: string; firstResponseDueAt?: string; resolutionDueAt?: string; overdue: boolean; escalationLevel: number; messages: Msg[] };
+const STATUS_LABEL: Record<Status, string> = { Open: "Submitted", Assigned: "Assigned", InProgress: "In progress", Answered: "Awaiting agent", Resolved: "Resolved", Closed: "Closed" };
 type Slot = { id: string; startsAt: string; minutes: number; booked: boolean; topic?: string; joinUrl?: string; mentorName: string };
 
 /** Mentoring: inbox on the left, thread and reply box on the right. No page changes. */
@@ -31,13 +34,13 @@ export default function MentoringPage() {
         <div className="split" style={{ gridTemplateColumns: "340px 1fr" }}>
           <div>
             <select value={status} onChange={(e) => { setStatus(e.target.value); setSel(null); }} style={{ marginBottom: 8 }} aria-label="Status">
-              <option value="Open">Waiting for a reply</option><option value="Answered">Answered</option><option value="Closed">Closed</option><option value="">All</option>
+              <option value="Open">Waiting for us</option><option value="Answered">Awaiting agent</option><option value="Resolved">Resolved</option><option value="Closed">Closed</option><option value="">All</option>
             </select>
             <ErrorBox error={inbox.error} />
             {(inbox.data ?? []).map((q) => (
               <button key={q.id} className={`qrow ${sel === q.id ? "on" : ""}`} style={{ display: "block", width: "100%", textAlign: "left", color: "inherit", borderColor: sel === q.id ? "var(--brand)" : undefined }} onClick={() => setSel(q.id)}>
                 <strong>{q.subject}</strong>
-                <div className="meta"><span>{q.agentName}</span><span>{q.category}</span><span>{when(q.updatedAt)}</span></div>
+                <div className="meta"><span>{q.ticket}</span><span>{q.agentName}</span><span>{q.category}</span><span>{q.priority}</span>{q.overdue && <span className="badge Rejected">Overdue</span>}</div>
               </button>
             ))}
             {inbox.data?.length === 0 && <p className="muted">Nothing here.</p>}
@@ -55,23 +58,32 @@ function Thread({ q, onAgent, onDone }: { q: Query; onAgent: () => void; onDone:
   const [body, setBody] = useState("");
   const [err, setErr] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const [internal, setInternal] = useState(false);
   const send = async (close: boolean) => {
     setBusy(true); setErr(null);
-    try { await api(`/v1/admin/mentor/queries/${q.id}/reply`, { method: "POST", json: { body: body.trim() || "Closing this question.", close } }); setBody(""); onDone(); }
+    try { await api(`/v1/admin/mentor/queries/${q.id}/reply`, { method: "POST", json: { body: body.trim() || "Resolving this question.", resolve: close, internal: internal && !close } }); setBody(""); onDone(); }
     catch (e) { setErr(e); } finally { setBusy(false); }
   };
   return (
     <div className="card">
-      <div className="row"><strong style={{ fontSize: "1.1rem" }}>{q.subject}</strong><span className="spacer" /><span className={`badge ${q.status === "Open" ? "Pending" : "Active"}`}>{q.status}</span></div>
-      <div className="muted" style={{ fontSize: "0.85rem" }}><button className="secondary small" style={{ border: "none", padding: 0, background: "none", fontWeight: 700 }} onClick={onAgent}>{q.agentName}</button> · {q.category} · asked {when(q.createdAt)}</div>
-      <div className="thread">
-        {q.messages.map((m) => <div key={m.id} className={`msg ${m.fromAgent ? "" : "staff"}`}><small>{m.authorName} · {when(m.at)}</small><span style={{ whiteSpace: "pre-wrap" }}>{m.body}</span></div>)}
+      <div className="row"><strong style={{ fontSize: "1.1rem" }}>{q.subject}</strong><span className="spacer" /><span className={`badge ${q.overdue ? "Rejected" : q.status === "Answered" || q.status === "Resolved" || q.status === "Closed" ? "Active" : "Pending"}`}>{STATUS_LABEL[q.status] ?? q.status}</span></div>
+      <div className="muted" style={{ fontSize: "0.85rem" }}><button className="secondary small" style={{ border: "none", padding: 0, background: "none", fontWeight: 700 }} onClick={onAgent}>{q.agentName}</button> · {q.ticket} · {q.category} · asked {when(q.createdAt)}{q.assignedName ? ` · with ${q.assignedName}` : ""}{q.escalationLevel ? ` · escalated (level ${q.escalationLevel})` : ""}</div>
+      <div className="row" style={{ gap: 6, margin: "6px 0" }}>
+        <span className="muted" style={{ fontSize: "0.85rem" }}>Priority</span>
+        <select value={q.priority} onChange={async (e) => { try { await api(`/v1/admin/mentor/queries/${q.id}/priority`, { method: "POST", json: { priority: e.target.value } }); onDone(); } catch (x) { setErr(x); } }}>
+          {["Low", "Normal", "High", "Urgent"].map((p) => <option key={p}>{p}</option>)}
+        </select>
+        {q.firstResponseDueAt && <span className="muted" style={{ fontSize: "0.85rem" }}>first reply due {when(q.firstResponseDueAt)}</span>}
       </div>
-      {q.status !== "Closed" && (
+      <div className="thread">
+        {q.messages.map((m) => <div key={m.id} className={`msg ${m.fromAgent ? "" : "staff"}`} style={m.internal ? { opacity: 0.75, borderStyle: "dashed" } : undefined}><small>{m.authorName} · {when(m.at)}{m.internal ? " · internal note" : ""}</small><span style={{ whiteSpace: "pre-wrap" }}>{m.body}</span></div>)}
+      </div>
+      {q.status !== "Closed" && q.status !== "Resolved" && (
         <div className="stack" style={{ gap: 6 }}>
           <textarea rows={3} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Write a reply. The agent gets a notification." />
           <ErrorBox error={err} />
-          <div className="row"><button disabled={busy || !body.trim()} onClick={() => send(false)}>Send reply</button><button className="secondary" disabled={busy} onClick={() => send(true)}>{body.trim() ? "Send and close" : "Close"}</button></div>
+          <label className="row" style={{ gap: 6 }}><input type="checkbox" checked={internal} onChange={(e) => setInternal(e.target.checked)} />Internal note (staff only, the agent never sees it)</label>
+          <div className="row"><button disabled={busy || !body.trim()} onClick={() => send(false)}>{internal ? "Add note" : "Send reply"}</button><button className="secondary" disabled={busy || internal} onClick={() => send(true)}>{body.trim() ? "Send and resolve" : "Resolve"}</button></div>
         </div>
       )}
     </div>

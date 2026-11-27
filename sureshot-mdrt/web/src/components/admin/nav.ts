@@ -6,6 +6,8 @@ export const NAV: { section: string; items: { href: string; icon: string; tone: 
     { href: "/admin/approvals", icon: "check", tone: "green", label: "Approvals", permission: ["leave.approve", "business.verify", "community.moderate", "goals.reset.approve"] },
     { href: "/admin/mentoring", icon: "chat", tone: "teal", label: "Mentoring", permission: "mentorship.respond" },
     { href: "/admin/reports", icon: "chart", tone: "blue", label: "Reports", permission: "reports.view" },
+    { href: "/admin/intelligence", icon: "sparkle", tone: "red", label: "Intelligence", permission: ["alerts.manage", "reports.view", "mdrt.configure"] },
+    { href: "/admin/practice", icon: "chat", tone: "purple", label: "Role-play practice", permission: "mentorship.respond" },
   ] },
   { section: "People", items: [
     { href: "/admin/agents", icon: "users", tone: "purple", label: "Agents", permission: "users.view" },
@@ -21,6 +23,8 @@ export const NAV: { section: string; items: { href: string; icon: string; tone: 
     { href: "/admin/calendar", icon: "calendar", tone: "blue", label: "Calendar", permission: "daily.view" },
     { href: "/admin/academy", icon: "book", tone: "amber", label: "Academy", permission: "academy.manage" },
     { href: "/admin/library", icon: "library", tone: "blue", label: "Library", permission: "content.manage" },
+    { href: "/admin/webinars", icon: "video", tone: "teal", label: "Webinars", permission: "webinars.manage" },
+    { href: "/admin/engagement", icon: "megaphone", tone: "amber", label: "Engagement", permission: "notify.send" },
     { href: "/admin/competitions", icon: "trophy", tone: "purple", label: "Competitions", permission: "competitions.manage" },
   ] },
   { section: "Governance", items: [
@@ -28,6 +32,7 @@ export const NAV: { section: string; items: { href: string; icon: string; tone: 
     { href: "/admin/settings", icon: "settings", tone: "gray", label: "Settings", permission: "settings.manage" },
     { href: "/admin/languages", icon: "globe", tone: "teal", label: "Languages", permission: "translations.manage" },
     { href: "/admin/audit", icon: "list", tone: "gray", label: "Audit log", permission: "audit.view" },
+    { href: "/admin/privacy", icon: "shield", tone: "gray", label: "Data requests", permission: "privacy.requests" },
   ] },
 ];
 

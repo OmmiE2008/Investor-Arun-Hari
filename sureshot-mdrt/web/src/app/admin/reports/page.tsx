@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { ErrorBox } from "@/components/ui";
-import { api } from "@/lib/api";
+import { apiBlob } from "@/lib/api";
 import { Agent360Drawer } from "@/components/admin/agent360";
 import { Band, CohortPicker, inr, PerfBadge, useAdminLoad } from "@/components/admin/kit";
 
@@ -37,12 +37,20 @@ export default function ReportsPage() {
       .sort((a, b) => { const x = a[k] ?? -1, y = b[k] ?? -1; return (x < y ? -1 : x > y ? 1 : 0) * dir; });
   }, [rows.data, sort, find]);
 
-  const csv = async () => {
+  const exports = useAdminLoad<{ code: string; title: string; description: string }[]>("/v1/admin/reports/exports");
+  const [report, setReport] = useState("agents");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const download = async (format: "csv" | "xlsx") => {
     setErr(null);
     try {
-      const text = await api<string>(`/v1/admin/reports/agents.csv${q}`);
-      const url = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
-      const a = document.createElement("a"); a.href = url; a.download = `sureshot-agents-${new Date().toISOString().slice(0, 10)}.csv`; a.click(); URL.revokeObjectURL(url);
+      const params = new URLSearchParams({ report, format });
+      if (cohort) params.set("cohortId", cohort);
+      if (from) params.set("from", from);
+      if (to) params.set("to", to);
+      const blob = await apiBlob(`/v1/admin/reports/export?${params}`);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a"); a.href = url; a.download = `sureshot-${report}-${new Date().toISOString().slice(0, 10)}.${format}`; a.click(); URL.revokeObjectURL(url);
     } catch (e) { setErr(e); }
   };
   const s = sum.data;
@@ -51,7 +59,16 @@ export default function ReportsPage() {
 
   return (
     <>
-      <div className="row"><h1 style={{ margin: 0 }}>Reports</h1><span className="spacer" /><CohortPicker value={cohort} onChange={setCohort} /><button className="secondary small" onClick={csv}>Download CSV</button></div>
+      <div className="row"><h1 style={{ margin: 0 }}>Reports</h1><span className="spacer" /><CohortPicker value={cohort} onChange={setCohort} /></div>
+      <div className="card row" style={{ flexWrap: "wrap", gap: 8, margin: "10px 0" }}>
+        <strong>Export</strong>
+        <select value={report} onChange={(e) => setReport(e.target.value)}>{(exports.data ?? []).map((x) => <option key={x.code} value={x.code}>{x.title}</option>)}</select>
+        <label>From <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+        <label>To <input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+        <button className="secondary small" onClick={() => download("csv")}>CSV</button>
+        <button className="secondary small" onClick={() => download("xlsx")}>Excel</button>
+        <span className="muted" style={{ fontSize: "0.8rem" }}>{exports.data?.find((x) => x.code === report)?.description} Columns say whether figures are reported, verified or calculated. Every export is logged.</span>
+      </div>
       <ErrorBox error={sum.error || rows.error || err} />
       {s && (
         <div className="kpis">

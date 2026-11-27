@@ -9,8 +9,9 @@ import { IconSeg } from "@/components/icons";
 
 const ICONS: Record<string, string> = {"questions": "chat", "community": "users", "calls": "video", "goals": "plan", "business": "briefcase", "profile": "compass", "coach": "sparkle", "courses": "book", "library": "library"};
 
-type Query = { id: string; subject: string; category: string; status: "Open" | "Answered" | "Closed"; updatedAt: string; messages: { id: string; authorName: string; fromAgent: boolean; body: string; at: string }[] };
-type Post = { id: string; authorName: string; city?: string; kind: "Win" | "Tip" | "Question"; body: string; status: "Pending" | "Approved" | "Rejected"; createdAt: string; cheers: number; cheeredByMe: boolean; mine: boolean; moderationNote?: string };
+type Query = { id: string; subject: string; category: string; status: "Open" | "Assigned" | "InProgress" | "Answered" | "Resolved" | "Closed"; ticket?: string; rating?: number; updatedAt: string; messages: { id: string; authorName: string; fromAgent: boolean; body: string; at: string }[] };
+const QCATS = ["product_knowledge", "sales_objection", "prospecting", "customer_handling", "case_study", "underwriting", "policy_servicing", "claims", "motivation", "business_planning", "other"];
+type Post = { id: string; authorName: string; city?: string; kind: "Win" | "Tip" | "Question" | "SuccessStory" | "CustomerExperience" | "SalesLearning" | "ObjectionHandling" | "Motivation" | "Milestone" | "CaseStudy"; body: string; status: "Pending" | "Approved" | "Rejected"; createdAt: string; cheers: number; cheeredByMe: boolean; mine: boolean; moderationNote?: string };
 type Slot = { id: string; mentorName: string; startsAt: string; minutes: number; booked: boolean; mine: boolean; joinUrl?: string };
 
 export default function MentorPage() {
@@ -46,7 +47,7 @@ function Questions() {
         {data.map((q) => (
           <button key={q.id} className="secondary" style={{ border: "none", borderRadius: 0, justifyContent: "flex-start", textAlign: "left" }} onClick={() => setOpen(q.id)}>
             <div className="grow"><div style={{ fontWeight: 700 }}>{q.subject}</div><div className="sub">{fmtDate(q.updatedAt, locale)} · {q.messages.length}</div></div>
-            <span className={`chip ${q.status === "Answered" ? "green" : q.status === "Open" ? "amber" : ""}`}>{t(`qs.${q.status}`)}</span>
+            <span className={`chip ${q.status === "Answered" || q.status === "Resolved" ? "green" : q.status === "Closed" ? "" : "amber"}`}>{t(`qs.${q.status}`)}</span>
           </button>
         ))}
       </div>
@@ -58,11 +59,11 @@ function Questions() {
 
 function AskSheet({ onClose, onSent }: { onClose: () => void; onSent: () => void }) {
   const { t } = useI18n();
-  const [f, setF] = useState({ category: "Sales", subject: "", body: "" });
+  const [f, setF] = useState({ category: "product_knowledge", subject: "", body: "" });
   const [error, setError] = useState<unknown>(null);
   return (
     <Sheet title={t("mentor.ask")} onClose={onClose}>
-      <div className="row">{["Sales", "Products", "Programme", "Other"].map((c) => <button key={c} className={`small ${f.category === c ? "" : "secondary"}`} onClick={() => setF({ ...f, category: c })}>{c}</button>)}</div>
+      <div className="row">{QCATS.map((c) => <button key={c} className={`small ${f.category === c ? "" : "secondary"}`} onClick={() => setF({ ...f, category: c })}>{t(`qcat.${c}`)}</button>)}</div>
       <label>{t("mentor.subject")}<input value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value })} /></label>
       <label>{t("mentor.question")}<textarea rows={4} value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} /></label>
       <ErrorBox error={error} />
@@ -81,6 +82,12 @@ function ThreadSheet({ q, onClose, onChanged }: { q: Query; onClose: () => void;
       </div>
       <textarea rows={3} value={body} onChange={(e) => setBody(e.target.value)} placeholder={t("mentor.reply")} />
       <button disabled={!body.trim()} onClick={async () => { await api(`/v1/mentor/queries/${q.id}/reply`, { method: "POST", json: { body } }); setBody(""); onChanged(); }}>{t("mentor.send")}</button>
+      {(q.status === "Resolved" || q.status === "Answered") && !q.rating && (
+        <div className="row" style={{ gap: 4, flexWrap: "wrap" }}>
+          <span className="muted" style={{ fontSize: "0.85rem" }}>{t("mentor.resolved_confirm")}</span>
+          {[1, 2, 3, 4, 5].map((n) => <button key={n} className="secondary small" onClick={async () => { await api(`/v1/mentor/queries/${q.id}/feedback`, { method: "POST", json: { rating: n } }).catch(() => undefined); onChanged(); }}>{n}★</button>)}
+        </div>
+      )}
     </Sheet>
   );
 }
@@ -89,7 +96,7 @@ function Community() {
   const { t, locale } = useI18n();
   const { toast } = useAgent();
   const { data, reload, setData } = useLoad<Post[]>("/v1/community/posts");
-  const [kind, setKind] = useState<Post["kind"]>("Win");
+  const [kind, setKind] = useState<Post["kind"]>("SuccessStory");
   const [body, setBody] = useState("");
   const [error, setError] = useState<unknown>(null);
   async function post() {
@@ -102,7 +109,7 @@ function Community() {
   return (
     <div className="stack">
       <section className="card stack" style={{ gap: 8 }}>
-        <div className="row">{(["Win", "Tip", "Question"] as const).map((k) => <button key={k} className={`small ${kind === k ? "" : "secondary"}`} onClick={() => setKind(k)}>{t(`kind.${k}`)}</button>)}</div>
+        <div className="row">{(["SuccessStory", "SalesLearning", "ObjectionHandling", "CustomerExperience", "CaseStudy", "Milestone", "Motivation", "Question"] as const).map((k) => <button key={k} className={`small ${kind === k ? "" : "secondary"}`} onClick={() => setKind(k)}>{t(`kind.${k}`)}</button>)}</div>
         <textarea rows={3} value={body} onChange={(e) => setBody(e.target.value)} placeholder={t("comm.share")} />
         <div className="muted" style={{ fontSize: "0.78rem" }}>{t("comm.review_note")}</div>
         <ErrorBox error={error} />
