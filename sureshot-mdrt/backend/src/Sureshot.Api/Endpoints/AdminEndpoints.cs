@@ -35,6 +35,7 @@ public static class AdminEndpoints
                 "text/csv", "sureshot-agent-import-template.csv"));
 
         // Any user (agent or staff)
+        admin.MapGet("/staff", (RoleService svc, CancellationToken ct) => svc.ListStaffAsync(ct));
         admin.MapPost("/staff", (CreateStaffRequest req, UserAdminService svc, CancellationToken ct) => svc.CreateStaffAsync(req, ct));
         admin.MapPatch("/users/{id:guid}/status", async (Guid id, ChangeStatusRequest req, UserAdminService svc, CancellationToken ct) =>
         {

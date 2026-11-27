@@ -5,6 +5,7 @@ import { ErrorBox } from "@/components/ui";
 import { api } from "@/lib/api";
 import { can, useAdminMe } from "./context";
 import { Band, BAND_LABEL, day, inr, PerfBadge, useAdminLoad, when } from "./kit";
+import { AgentTools } from "./agent-tools";
 
 type A360 = {
   agentId: string; name: string; mobile?: string; email?: string; status: string; cohort?: string; programmeDay?: number; city?: string; agencyCode?: string;
@@ -93,6 +94,7 @@ export function Agent360Drawer({ agentId, onClose }: { agentId: string; onClose:
               </section>
             )}
             {data.leave.length > 0 && <div className="muted">Leave: {data.leave.map((l) => `${day(l.from)}–${day(l.to)} (${l.status})`).join(", ")}</div>}
+            <AgentTools agentId={agentId} />
           </>
         )}
       </aside>

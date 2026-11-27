@@ -22,11 +22,15 @@ export default function AccountabilityPage() {
   const [err, setErr] = useState<unknown>(null);
   const act = async (path: string, json: unknown) => { setErr(null); try { await api(`/v1/admin/accountability/cases/${open}/${path}`, { method: "POST", json }); setText(""); setAmount(""); one.reload(); cases.reload(); } catch (e) { setErr(e); } };
   const c = one.data;
+  const ledger = useAdminLoad<{ id: string; agentName: string; type: string; amount: number; reference: string; note?: string; effectiveFrom: string; postedAt: string }[]>(tab === "ledger" ? "/v1/admin/accountability/ledger" : null);
+  const [evidence, setEvidence] = useState("");
+  const [pnote, setPnote] = useState("");
+  const policyAct = async (id: string, path: string, json: unknown) => { setErr(null); try { await api(`/v1/admin/accountability/policies/${id}/${path}`, { method: "POST", json }); policies.reload(); } catch (e) { setErr(e); } };
   return (
     <>
       <h1>Accountability</h1>
       <p className="muted" style={{ marginTop: 0 }}>Every step is recorded with who did it and why. The agent sees the notice, can respond and appeal, and the person who raised a case cannot decide it.</p>
-      <Tabs tabs={[["cases", "Cases"], ["policies", "Policies"]]} value={tab} onChange={setTab} />
+      <Tabs tabs={[["cases", "Cases"], ["policies", "Policies"], ["ledger", "Penalty ledger"]]} value={tab} onChange={setTab} />
       <ErrorBox error={err || cases.error || policies.error || one.error} />
       {tab === "cases" && (
         <div className="row" style={{ alignItems: "flex-start", gap: 16 }}>
@@ -54,6 +58,8 @@ export default function AccountabilityPage() {
                   </div>
                 </>
               )}
+              <div className="row"><input placeholder="Add evidence (description)" value={evidence} onChange={(e) => setEvidence(e.target.value)} style={{ flex: 1 }} />
+                <button className="secondary small" disabled={evidence.trim().length < 5} onClick={() => { act("evidence", { description: evidence, fileId: null }); setEvidence(""); }}>Add</button></div>
               <strong>History</strong>
               {c.history.map((h, i) => <div key={i} className="muted" style={{ fontSize: "0.8rem" }}>{when(h.at)} · {h.actor} → {h.to}{h.note ? `: ${h.note}` : ""}</div>)}
             </div>
@@ -61,12 +67,28 @@ export default function AccountabilityPage() {
         </div>
       )}
       {tab === "policies" && (
+        <>
+        <input placeholder="Legal review note, or reason for activating / deactivating (recorded)" value={pnote} onChange={(e) => setPnote(e.target.value)} style={{ maxWidth: 520, marginBottom: 8 }} />
         <table><thead><tr><th>Policy</th><th>Trigger</th><th>Consequence</th><th>Legal review</th><th>Status</th><th /></tr></thead>
           <tbody>{(policies.data ?? []).map((p) => (
             <tr key={p.id}><td><strong>{p.name}</strong><div className="muted">{p.code} v{p.version}</div></td><td>{p.trigger}</td><td>{p.consequence === "Monetary" ? `Monetary${p.amount ? ` ${inr(p.amount)}` : ""}` : "Non-monetary"}</td>
               <td>{p.legallyReviewed ? "Reviewed" : <span className="badge Pending">Needed for money penalties</span>}</td><td>{p.publishedAt ? (p.isActive ? "Published" : "Inactive") : "Draft"}</td>
-              <td>{!p.publishedAt && <button className="small" onClick={async () => { setErr(null); try { await api(`/v1/admin/accountability/policies/${p.id}/publish`, { method: "POST" }); policies.reload(); } catch (e) { setErr(e); } }}>Publish</button>}</td></tr>
+              <td><div className="row" style={{ flexWrap: "wrap" }}>
+                {!p.publishedAt && <button className="small" onClick={async () => { setErr(null); try { await api(`/v1/admin/accountability/policies/${p.id}/publish`, { method: "POST" }); policies.reload(); } catch (e) { setErr(e); } }}>Publish</button>}
+                {!p.legallyReviewed && <button className="secondary small" disabled={pnote.trim().length < 5} onClick={() => { policyAct(p.id, "legal-review", { note: pnote }); setPnote(""); }}>Record legal review</button>}
+                {p.publishedAt && <button className="secondary small" disabled={pnote.trim().length < 5} onClick={() => { policyAct(p.id, "active", { active: !p.isActive, reason: pnote }); setPnote(""); }}>{p.isActive ? "Deactivate" : "Activate"}</button>}
+              </div></td></tr>
           ))}</tbody></table>
+        </>
+      )}
+      {tab === "ledger" && (
+        <>
+          <p className="muted" style={{ marginTop: 0 }}>Every charge, reversal and settlement from decided cases. Entries are never edited; a correction is a new reversal line.</p>
+          <ErrorBox error={ledger.error} />
+          <table><thead><tr><th>Agent</th><th>Type</th><th>Amount</th><th>Reference</th><th>Effective</th><th>Posted</th></tr></thead>
+            <tbody>{(ledger.data ?? []).map((l) => <tr key={l.id}><td>{l.agentName}</td><td>{l.type}</td><td>{inr(l.amount)}</td><td>{l.reference}{l.note ? <div className="muted">{l.note}</div> : null}</td><td>{day(l.effectiveFrom)}</td><td>{when(l.postedAt)}</td></tr>)}</tbody></table>
+          {ledger.data?.length === 0 && <p className="muted">No entries.</p>}
+        </>
       )}
     </>
   );

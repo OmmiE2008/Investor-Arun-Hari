@@ -4,6 +4,11 @@ import { FormEvent, useEffect, useState } from "react";
 import { ErrorBox, fieldErrors } from "@/components/ui";
 import { api } from "@/lib/api";
 import { Credential, CredentialsPanel } from "@/components/admin/credentials";
+import { useAdminLoad, when } from "@/components/admin/kit";
+
+type UserRole = { id: string; roleCode: string; roleName: string; scope: string; cohortId?: string };
+type Staff = { id: string; name: string; email?: string; mobile?: string; status: string; mfaEnabled: boolean; lastLoginAt?: string; roles: UserRole[]; assignedAgents: number };
+type AgentHit = { id: string; fullName: string; mobile?: string };
 
 type Role = { id: string; code: string; name: string; description: string; requiresMfa: boolean; permissions: string[] };
 type Cohort = { id: string; name: string };
@@ -59,11 +64,114 @@ export default function StaffPage() {
         {errs.identifier && <span className="field-error">{errs.identifier}</span>}
         <div><button>Create and issue temporary password</button></div>
       </form>
-      <h2>Roles</h2>
+      <StaffList roles={roles} cohorts={cohorts} />
+      <RoleMatrix roles={roles} reload={() => api<Role[]>("/v1/admin/roles").then(setRoles).catch(setError)} />
+    </>
+  );
+}
+
+/** Existing staff: roles (add or revoke, needs your authenticator code), agents assigned to mentors and partners, and authenticator reset. */
+function StaffList({ roles, cohorts }: { roles: Role[]; cohorts: Cohort[] }) {
+  const { data, error, reload } = useAdminLoad<Staff[]>("/v1/admin/staff");
+  const [open, setOpen] = useState<string | null>(null);
+  const [mfa, setMfa] = useState("");
+  const [reason, setReason] = useState("");
+  const [add, setAdd] = useState({ roleCode: "mentor", scope: "Assigned", cohortId: "" });
+  const [search, setSearch] = useState("");
+  const hits = useAdminLoad<{ items: AgentHit[] }>(open && search.length >= 2 ? `/v1/admin/agents?search=${encodeURIComponent(search)}&pageSize=8` : null);
+  const [rel, setRel] = useState("mentor");
+  const [err, setErr] = useState<unknown>(null);
+  const [msg, setMsg] = useState("");
+  const run = async (fn: () => Promise<unknown>, ok: string) => { setErr(null); setMsg(""); try { await fn(); setMsg(ok); reload(); } catch (e) { setErr(e); } };
+  return (
+    <>
+      <h2>Staff</h2>
+      <ErrorBox error={error} />
+      <table><thead><tr><th>Name</th><th>Roles</th><th>Assigned agents</th><th>Authenticator</th><th>Last sign-in</th></tr></thead>
+        <tbody>{(data ?? []).map((u) => (
+          <tr key={u.id} className="click" onClick={() => { setOpen(open === u.id ? null : u.id); setMsg(""); setErr(null); }}>
+            <td><strong>{u.name}</strong><div className="muted">{u.email ?? u.mobile}{u.status !== "Active" ? ` · ${u.status}` : ""}</div></td>
+            <td>{u.roles.map((r) => `${r.roleName} (${r.scope === "Cohort" ? cohorts.find((c) => c.id === r.cohortId)?.name ?? "cohort" : r.scope})`).join(", ")}</td>
+            <td>{u.assignedAgents || "–"}</td><td>{u.mfaEnabled ? "On" : "Not set"}</td><td>{u.lastLoginAt ? when(u.lastLoginAt) : "never"}</td>
+          </tr>
+        ))}</tbody></table>
+      {open && (() => {
+        const u = data?.find((x) => x.id === open);
+        if (!u) return null;
+        return (
+          <div className="card stack" style={{ marginTop: 10, maxWidth: 820 }}>
+            <div className="row"><strong>{u.name}</strong><span className="spacer" /><button className="secondary small" onClick={() => setOpen(null)}>Close</button></div>
+            <div className="grid-2">
+              <label>Your authenticator code<input inputMode="numeric" placeholder="6 digits" value={mfa} onChange={(e) => setMfa(e.target.value)} /></label>
+              <label>Reason (recorded)<input value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+            </div>
+            {u.roles.map((r) => (
+              <div key={r.id} className="row"><span>{r.roleName} · {r.scope}</span><span className="spacer" />
+                <button className="secondary small" onClick={() => run(() => api(`/v1/admin/users/${u.id}/roles/${r.id}/revoke`, { method: "POST", json: { mfaCode: mfa || null, reason: reason || null } }), "Role revoked.")}>Revoke</button></div>
+            ))}
+            <div className="row" style={{ flexWrap: "wrap" }}>
+              <select value={add.roleCode} onChange={(e) => setAdd({ ...add, roleCode: e.target.value })} aria-label="Role">{roles.filter((r) => r.code !== "agent").map((r) => <option key={r.code} value={r.code}>{r.name}</option>)}</select>
+              <select value={add.scope} onChange={(e) => setAdd({ ...add, scope: e.target.value })} aria-label="Scope"><option value="All">All agents</option><option value="Cohort">One cohort</option><option value="Assigned">Assigned agents</option></select>
+              {add.scope === "Cohort" && <select value={add.cohortId} onChange={(e) => setAdd({ ...add, cohortId: e.target.value })} aria-label="Cohort"><option value="">Choose…</option>{cohorts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}
+              <button className="small" onClick={() => run(() => api(`/v1/admin/users/${u.id}/roles`, { method: "POST", json: { roleCode: add.roleCode, scope: add.scope, cohortId: add.scope === "Cohort" ? add.cohortId : null, mfaCode: mfa || null, reason: reason || null } }), "Role added.")}>Add role</button>
+            </div>
+            <strong>Assign an agent</strong>
+            <div className="row"><input placeholder="Search agents by name or mobile" value={search} onChange={(e) => setSearch(e.target.value)} />
+              <select value={rel} onChange={(e) => setRel(e.target.value)} aria-label="Relationship"><option value="mentor">as mentor</option><option value="partner">as partner</option></select></div>
+            {(hits.data?.items ?? []).map((a) => (
+              <div key={a.id} className="row"><span>{a.fullName} <span className="muted">{a.mobile}</span></span><span className="spacer" />
+                <button className="secondary small" onClick={() => run(() => api(`/v1/admin/staff/${u.id}/agents`, { method: "POST", json: { agentUserId: a.id, relationship: rel } }), `${a.fullName} assigned.`)}>Assign</button></div>
+            ))}
+            <div className="row"><button className="secondary small" disabled={reason.trim().length < 3} onClick={() => run(() => api(`/v1/admin/users/${u.id}/reset-mfa`, { method: "POST", json: { reason } }), "Authenticator reset. They set it up again at next sign-in.")}>Reset authenticator</button>
+              {msg && <span className="muted">{msg}</span>}</div>
+            <ErrorBox error={err} />
+          </div>
+        );
+      })()}
+    </>
+  );
+}
+
+/** Roles and their permissions. System roles keep their code; changes need your authenticator code and are audited. */
+function RoleMatrix({ roles, reload }: { roles: Role[]; reload: () => void }) {
+  const { data: all } = useAdminLoad<string[]>("/v1/admin/permissions");
+  const [ed, setEd] = useState<(Omit<Role, "id"> & { id?: string }) | null>(null);
+  const [mfa, setMfa] = useState("");
+  const [err, setErr] = useState<unknown>(null);
+  const save = async () => {
+    if (!ed) return;
+    setErr(null);
+    try {
+      await api(`/v1/admin/roles${ed.id ? `/${ed.id}` : ""}`, { method: ed.id ? "PUT" : "POST", json: { code: ed.code, name: ed.name, description: ed.description, requiresMfa: ed.requiresMfa, permissions: ed.permissions, mfaCode: mfa || null } });
+      setEd(null); setMfa(""); reload();
+    } catch (e) { setErr(e); }
+  };
+  return (
+    <>
+      <div className="row" style={{ marginTop: 18 }}><h2 style={{ margin: 0 }}>Roles</h2><button className="small" onClick={() => setEd({ code: "", name: "", description: "", requiresMfa: true, permissions: [] })}>New role</button></div>
+      {ed && (
+        <div className="card stack" style={{ maxWidth: 900, margin: "10px 0" }}>
+          <div className="grid-2">
+            <label>Code<input value={ed.code} disabled={!!ed.id} onChange={(e) => setEd({ ...ed, code: e.target.value })} placeholder="regional_lead" /></label>
+            <label>Name<input value={ed.name} onChange={(e) => setEd({ ...ed, name: e.target.value })} /></label>
+          </div>
+          <label>Description<input value={ed.description} onChange={(e) => setEd({ ...ed, description: e.target.value })} /></label>
+          <label className="row"><input type="checkbox" checked={ed.requiresMfa} onChange={(e) => setEd({ ...ed, requiresMfa: e.target.checked })} /> Always require an authenticator</label>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 4 }}>
+            {(all ?? []).map((p) => (
+              <label key={p} className="row" style={{ gap: 6, fontSize: "0.85rem" }}><input type="checkbox" checked={ed.permissions.includes(p)} onChange={(e) => setEd({ ...ed, permissions: e.target.checked ? [...ed.permissions, p] : ed.permissions.filter((x) => x !== p) })} />{p}</label>
+            ))}
+          </div>
+          <label>Your authenticator code<input inputMode="numeric" value={mfa} onChange={(e) => setMfa(e.target.value)} style={{ maxWidth: 160 }} /></label>
+          <ErrorBox error={err} />
+          <div className="row"><button onClick={save} disabled={!ed.code.trim() || !ed.name.trim()}>Save role</button><button className="secondary" onClick={() => setEd(null)}>Cancel</button></div>
+        </div>
+      )}
       <table>
-        <thead><tr><th>Role</th><th>Authenticator</th><th>Permissions</th></tr></thead>
+        <thead><tr><th>Role</th><th>Authenticator</th><th>Permissions</th><th /></tr></thead>
         <tbody>{roles.map((r) => (
-          <tr key={r.id}><td><strong>{r.name}</strong><div className="muted">{r.description}</div></td><td>{r.requiresMfa ? "Required" : "If sensitive permissions"}</td><td>{r.permissions.join(", ") || "Own data only"}</td></tr>
+          <tr key={r.id}><td><strong>{r.name}</strong><div className="muted">{r.description}</div></td><td>{r.requiresMfa ? "Required" : "If sensitive permissions"}</td><td>{r.permissions.join(", ") || "Own data only"}</td>
+            <td>{r.code !== "super_admin" && <button className="secondary small" onClick={() => setEd({ ...r, permissions: [...r.permissions] })}>Edit</button>}</td></tr>
         ))}</tbody>
       </table>
     </>

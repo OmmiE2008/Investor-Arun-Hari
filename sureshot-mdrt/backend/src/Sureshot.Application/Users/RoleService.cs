@@ -11,6 +11,8 @@ public record UserRoleDto(Guid Id, string RoleCode, string RoleName, string Scop
 public record AssignRoleRequest(string RoleCode, ScopeType Scope, Guid? CohortId, string? MfaCode, string? Reason);
 public record AssignAgentRequest(Guid AgentUserId, string Relationship);
 
+public record StaffRow(Guid Id, string Name, string? Email, string? Mobile, string Status, bool MfaEnabled, DateTimeOffset? LastLoginAt, List<UserRoleDto> Roles, int AssignedAgents);
+
 public class RoleService(IAppDbContext db, ICurrentUser current, IClock clock, AccessService access, AuditService audit, AuthService auth)
 {
     public async Task<List<RoleDto>> ListAsync(CancellationToken ct = default)
@@ -55,6 +57,21 @@ public class RoleService(IAppDbContext db, ICurrentUser current, IClock clock, A
         audit.Record(id is null ? "role.created" : "role.updated", "role", role.Id, before: before, after: ToDto(role));
         await db.SaveChangesAsync(ct);
         return ToDto(role);
+    }
+
+    /// <summary>Every staff account with its roles and how many agents are assigned to it, for the Staff and roles screen.</summary>
+    public async Task<List<StaffRow>> ListStaffAsync(CancellationToken ct = default)
+    {
+        await access.RequirePermissionAsync(current.RequireUserId(), Permissions.RolesManage, ct);
+        var users = await db.Users.AsNoTracking().Where(u => u.Kind == UserKind.Staff).OrderBy(u => u.FullName)
+            .Select(u => new { u.Id, u.FullName, u.Email, Mobile = u.MobileE164, u.Status, u.MfaEnabled, u.LastLoginAt }).ToListAsync(ct);
+        var ids = users.Select(u => u.Id).ToList();
+        var roles = await db.UserRoles.AsNoTracking().Where(ur => ids.Contains(ur.UserId))
+            .Select(ur => new { ur.UserId, Dto = new UserRoleDto(ur.Id, ur.Role!.Code, ur.Role.Name, ur.Scope.ToString(), ur.CohortId) }).ToListAsync(ct);
+        var assigned = await db.AgentAssignments.AsNoTracking().Where(a => ids.Contains(a.StaffUserId)).GroupBy(a => a.StaffUserId)
+            .Select(g => new { g.Key, N = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.N, ct);
+        return users.Select(u => new StaffRow(u.Id, u.FullName, u.Email, u.Mobile, u.Status.ToString(), u.MfaEnabled, u.LastLoginAt,
+            roles.Where(r => r.UserId == u.Id).Select(r => r.Dto).ToList(), assigned.GetValueOrDefault(u.Id))).ToList();
     }
 
     public async Task<List<UserRoleDto>> GetUserRolesAsync(Guid userId, CancellationToken ct = default)

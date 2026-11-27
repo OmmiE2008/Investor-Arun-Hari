@@ -37,7 +37,7 @@ export default function IntelligencePage() {
     <>
       <div className="row"><h1 style={{ margin: 0 }}>Intelligence</h1><span className="spacer" />
         <button className="secondary small" onClick={async () => { setErr(null); try { await api("/v1/admin/intelligence/scan", { method: "POST" }); alerts.reload(); } catch (e) { setErr(e); } }}>Run alert scan now</button></div>
-      <Tabs tabs={[["alerts", "Alerts", alerts.data?.length], ["executive", "Programme health"], ["mentors", "Mentor effectiveness"], ["mdrt", "MDRT criteria"]]} value={tab} onChange={setTab} />
+      <Tabs tabs={[["alerts", "Alerts", alerts.data?.length], ["executive", "Programme health"], ["roster", "My agents"], ["segments", "Segments"], ["compare", "Compare"], ["mentors", "Mentor effectiveness"], ["mdrt", "MDRT criteria"]]} value={tab} onChange={setTab} />
       <ErrorBox error={err || alerts.error || exec.error || mentors.error || criteria.error} />
 
       {tab === "alerts" && (
@@ -126,7 +126,98 @@ export default function IntelligencePage() {
           </div>
         </div>
       )}
+      {tab === "roster" && <Roster onAgent={setAgent} />}
+      {tab === "segments" && <Segments cohort={cohort} setCohort={setCohort} onAgent={setAgent} />}
+      {tab === "compare" && <Compare onAgent={setAgent} />}
       {agent && <Agent360Drawer agentId={agent} onClose={() => { setAgent(null); alerts.reload(); }} />}
     </>
+  );
+}
+
+type Sig = { agentId: string; name: string; cohort: string; city?: string; years?: number; locale: string; programmeDay?: number; discipline?: number; trend?: number; performanceScore?: number; band?: string;
+  engagement: { score: number; level: string }; daysSinceReport?: number; verifiedPremium: number; mdrtPercent: number; openAlerts: number; openQueries: number; assessmentDone: boolean; goalLocked: boolean; lastSignIn?: string };
+const bandChip = (b?: string) => <span className={`perf-badge ${b ?? ""}`}>{b === "green" ? "On track" : b === "amber" ? "Push" : b === "red" ? "Help" : "–"}</span>;
+
+function SigTable({ rows, onAgent }: { rows: Sig[]; onAgent: (id: string) => void }) {
+  return (
+    <table><thead><tr><th>Agent</th><th>Band</th><th>Discipline</th><th>Engagement</th><th>Last report</th><th>Verified</th><th>MDRT</th><th>Alerts</th><th>Setup</th></tr></thead>
+      <tbody>{rows.map((r) => (
+        <tr key={r.agentId} className="click" onClick={() => onAgent(r.agentId)}>
+          <td><strong>{r.name}</strong><div className="muted">{r.cohort}{r.city ? ` · ${r.city}` : ""}{r.programmeDay ? ` · day ${r.programmeDay}` : ""}</div></td>
+          <td>{bandChip(r.band)}</td><td>{r.discipline ?? "–"}{r.trend ? <span className="muted"> ({r.trend > 0 ? "+" : ""}{r.trend})</span> : null}</td>
+          <td>{r.engagement.score} <span className="muted">{r.engagement.level}</span></td>
+          <td>{r.daysSinceReport == null ? "never" : r.daysSinceReport === 0 ? "today" : `${r.daysSinceReport}d ago`}</td><td>{inr(r.verifiedPremium)}</td><td>{r.mdrtPercent}%</td>
+          <td>{r.openAlerts || "–"}</td><td className="muted">{r.assessmentDone ? "✓ assessment" : "assessment pending"}{r.goalLocked ? " · ✓ goals" : " · goals pending"}</td>
+        </tr>
+      ))}</tbody></table>
+  );
+}
+
+/** A mentor's own roster: the agents assigned to them (or in their scope), sorted with the ones needing help first. */
+function Roster({ onAgent }: { onAgent: (id: string) => void }) {
+  const { data, error } = useAdminLoad<{ agents: number; green: number; amber: number; red: number; openAlerts: number; openQueries: number; overdueQueries: number; roster: Sig[] }>("/v1/admin/intelligence/mentor-dashboard");
+  return (
+    <>
+      <ErrorBox error={error} />
+      {data && (
+        <>
+          <div className="kpis">
+            <div className="card kpi"><div className="muted">Agents</div><div className="value">{data.agents}</div><div className="muted">{data.green} on track · {data.amber} push · {data.red} help</div></div>
+            <div className="card kpi"><div className="muted">Open alerts</div><div className="value">{data.openAlerts}</div></div>
+            <div className="card kpi"><div className="muted">Open questions</div><div className="value">{data.openQueries}</div><div className="muted">{data.overdueQueries} overdue</div></div>
+          </div>
+          <SigTable rows={data.roster} onAgent={onAgent} />
+        </>
+      )}
+    </>
+  );
+}
+
+function Segments({ cohort, setCohort, onAgent }: { cohort: string; setCohort: (v: string) => void; onAgent: (id: string) => void }) {
+  const [by, setBy] = useState("band");
+  const { data, error } = useAdminLoad<{ key: string; label: string; count: number; agentIds: string[] }[]>(`/v1/admin/intelligence/segments?by=${by}${cohort ? `&cohortId=${cohort}` : ""}`);
+  const [open, setOpen] = useState<string | null>(null);
+  const seg = data?.find((x) => x.key === open);
+  const [list, setList] = useState<Sig[] | null>(null);
+  const [err, setErr] = useState<unknown>(null);
+  const show = async (key: string, ids: string[]) => { setOpen(key); setErr(null); try { setList(await api<Sig[]>("/v1/admin/intelligence/compare", { method: "POST", json: { agentIds: ids.slice(0, 50) } })); } catch (e) { setErr(e); } };
+  return (
+    <>
+      <div className="row" style={{ marginBottom: 10 }}>
+        <select value={by} onChange={(e) => { setBy(e.target.value); setOpen(null); setList(null); }} aria-label="Group by">
+          <option value="band">Performance band</option><option value="experience">Experience</option><option value="language">Language</option><option value="engagement">Engagement</option><option value="risk">Risk</option>
+        </select>
+        <CohortPicker value={cohort} onChange={setCohort} />
+      </div>
+      <ErrorBox error={error || err} />
+      <div className="kpis">{(data ?? []).map((g) => (
+        <button key={g.key} className="card kpi" style={{ textAlign: "left", cursor: "pointer", outline: open === g.key ? "2px solid var(--brand)" : undefined }} onClick={() => show(g.key, g.agentIds)}>
+          <div className="muted">{g.label}</div><div className="value">{g.count}</div>
+        </button>
+      ))}</div>
+      {seg && list && <><h3>{seg.label}</h3><SigTable rows={list} onAgent={onAgent} /></>}
+    </>
+  );
+}
+
+/** Side by side comparison of up to 10 agents, picked by name. */
+function Compare({ onAgent }: { onAgent: (id: string) => void }) {
+  const [search, setSearch] = useState("");
+  const hits = useAdminLoad<{ items: { id: string; fullName: string; cohortName?: string }[] }>(search.length >= 2 ? `/v1/admin/agents?search=${encodeURIComponent(search)}&pageSize=8` : null);
+  const [picked, setPicked] = useState<{ id: string; name: string }[]>([]);
+  const [rows, setRows] = useState<Sig[] | null>(null);
+  const [err, setErr] = useState<unknown>(null);
+  const run = async () => { setErr(null); try { setRows(await api<Sig[]>("/v1/admin/intelligence/compare", { method: "POST", json: { agentIds: picked.map((p) => p.id) } })); } catch (e) { setErr(e); } };
+  return (
+    <div className="stack">
+      <div className="row"><input placeholder="Add an agent by name or mobile" value={search} onChange={(e) => setSearch(e.target.value)} style={{ maxWidth: 320 }} />
+        <button className="small" disabled={picked.length < 2} onClick={run}>Compare {picked.length}</button></div>
+      <div className="row" style={{ flexWrap: "wrap" }}>
+        {(hits.data?.items ?? []).filter((h) => !picked.some((p) => p.id === h.id)).map((h) => <button key={h.id} className="secondary small" disabled={picked.length >= 10} onClick={() => setPicked([...picked, { id: h.id, name: h.fullName }])}>+ {h.fullName}</button>)}
+      </div>
+      <div className="row" style={{ flexWrap: "wrap" }}>{picked.map((p) => <span key={p.id} className="badge">{p.name} <button className="secondary small" style={{ border: "none", padding: "0 4px" }} onClick={() => setPicked(picked.filter((x) => x.id !== p.id))} aria-label={`Remove ${p.name}`}>×</button></span>)}</div>
+      <ErrorBox error={err} />
+      {rows && <SigTable rows={rows} onAgent={onAgent} />}
+    </div>
   );
 }

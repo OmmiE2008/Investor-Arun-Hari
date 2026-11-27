@@ -93,4 +93,18 @@ public class ReliabilityTests(TestApp app)
         bad.Headers.TryAddWithoutValidation("X-Request-Id", "<script>");
         Assert.NotEqual("<script>", (await client.SendAsync(bad)).Headers.GetValues("X-Request-Id").Single());
     }
+
+    [Fact]
+    public async Task Staff_list_shows_roles_and_assigned_agents_to_role_managers_only()
+    {
+        var owner = await app.OwnerAsync();
+        var (cohortId, agent, agentId) = await app.RunningCohortAgentAsync(1);
+        var (_, mentorId) = await app.StaffAsync(SystemRoles.Mentor, "Assigned");
+        Assert.True((await owner.Client.PostAsJsonAsync($"/v1/admin/staff/{mentorId}/agents", new { agentUserId = agentId, relationship = "mentor" })).IsSuccessStatusCode);
+        var list = (await owner.GetJsonAsync("/v1/admin/staff")).AsArray();
+        var row = list.First(x => x!["id"]!.GetValue<string>() == mentorId.ToString())!;
+        Assert.Equal(1, row["assignedAgents"]!.GetValue<int>());
+        Assert.Equal("mentor", row["roles"]![0]!["roleCode"]!.GetValue<string>());
+        Assert.Equal(HttpStatusCode.Forbidden, (await agent.Client.GetAsync("/v1/admin/staff")).StatusCode);
+    }
 }

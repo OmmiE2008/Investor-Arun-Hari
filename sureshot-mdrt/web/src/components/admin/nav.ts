@@ -7,6 +7,8 @@ export const NAV: { section: string; items: { href: string; icon: string; tone: 
     { href: "/admin/mentoring", icon: "chat", tone: "teal", label: "Mentoring", permission: "mentorship.respond" },
     { href: "/admin/reports", icon: "chart", tone: "blue", label: "Reports", permission: "reports.view" },
     { href: "/admin/intelligence", icon: "sparkle", tone: "red", label: "Intelligence", permission: ["alerts.manage", "reports.view", "mdrt.configure"] },
+    { href: "/admin/daily", icon: "check", tone: "blue", label: "Daily tasks", permission: ["daily.view", "leave.approve"] },
+    { href: "/admin/community", icon: "users", tone: "amber", label: "Community", permission: "community.moderate" },
     { href: "/admin/practice", icon: "chat", tone: "purple", label: "Role-play practice", permission: "mentorship.respond" },
   ] },
   { section: "People", items: [

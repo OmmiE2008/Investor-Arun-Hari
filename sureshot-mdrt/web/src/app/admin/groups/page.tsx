@@ -18,6 +18,7 @@ export default function GroupsPage() {
   const queue = useAdminLoad<Msg[]>("/v1/admin/groups/messages");
   const [f, setF] = useState({ name: "", description: "", kind: "Language", ruleLocale: "", ruleMinYears: "", ruleMaxYears: "", ruleRegion: "", hasRoom: true });
   const [err, setErr] = useState<unknown>(null);
+  const [open, setOpen] = useState<string | null>(null);
   return (
     <>
       <div className="row"><h1 style={{ margin: 0 }}>Groups</h1><span className="spacer" /><CohortPicker value={cohort} onChange={setCohort} /></div>
@@ -26,11 +27,12 @@ export default function GroupsPage() {
       {tab === "groups" && (
         <table><thead><tr><th>Group</th><th>Type</th><th>Rule</th><th>Members</th><th>Room</th><th>Active</th></tr></thead>
           <tbody>{(groups.data ?? []).map((g) => (
-            <tr key={g.id}><td><strong>{g.name}</strong><div className="muted">{g.description}</div></td><td>{g.kind}</td>
+            <tr key={g.id} className="click" onClick={() => setOpen(open === g.id ? null : g.id)}><td><strong>{g.name}</strong><div className="muted">{g.description}</div></td><td>{g.kind}</td>
               <td className="muted">{[g.ruleLocale && `language ${g.ruleLocale}`, (g.ruleMinYears ?? g.ruleMaxYears) != null && `${g.ruleMinYears ?? 0}–${g.ruleMaxYears ?? "∞"} years`, g.ruleRegion].filter(Boolean).join(", ") || "manual"}</td>
               <td>{g.members}</td><td>{g.hasRoom ? "yes" : "no"}</td><td>{g.isActive ? "yes" : "no"}</td></tr>
           ))}</tbody></table>
       )}
+      {tab === "groups" && open && <Members groupId={open} name={groups.data?.find((g) => g.id === open)?.name ?? ""} onChanged={groups.reload} />}
       {tab === "queue" && (
         <div style={{ maxWidth: 820 }}>
           {(queue.data ?? []).map((m) => (
@@ -68,5 +70,33 @@ export default function GroupsPage() {
         </div>
       )}
     </>
+  );
+}
+
+type Member = { userId: string; name: string; locale: string; yearsAsAgent?: number; city?: string; state?: string; isModerator: boolean };
+
+/** Members of one group: add by search, remove, and make someone a room moderator. Rule-based groups also refresh nightly. */
+function Members({ groupId, name, onChanged }: { groupId: string; name: string; onChanged: () => void }) {
+  const { data, error, reload } = useAdminLoad<Member[]>(`/v1/admin/groups/${groupId}/members`);
+  const [search, setSearch] = useState("");
+  const hits = useAdminLoad<{ items: { id: string; fullName: string; mobile?: string }[] }>(search.length >= 2 ? `/v1/admin/agents?search=${encodeURIComponent(search)}&pageSize=8` : null);
+  const [err, setErr] = useState<unknown>(null);
+  const run = async (fn: () => Promise<unknown>) => { setErr(null); try { await fn(); reload(); onChanged(); } catch (e) { setErr(e); } };
+  return (
+    <div className="card stack" style={{ marginTop: 12, maxWidth: 820 }}>
+      <strong>{name}: members</strong>
+      <ErrorBox error={error || err} />
+      <div className="row"><input placeholder="Add an agent by name or mobile" value={search} onChange={(e) => setSearch(e.target.value)} style={{ maxWidth: 320 }} /></div>
+      <div className="row" style={{ flexWrap: "wrap" }}>{(hits.data?.items ?? []).filter((h) => !data?.some((m) => m.userId === h.id)).map((h) => (
+        <button key={h.id} className="secondary small" onClick={() => run(() => api(`/v1/admin/groups/${groupId}/members`, { method: "POST", json: { userIds: [h.id], isModerator: false } }))}>+ {h.fullName}</button>
+      ))}</div>
+      <table><thead><tr><th>Name</th><th>Language</th><th>Years</th><th>Place</th><th>Moderator</th><th /></tr></thead>
+        <tbody>{(data ?? []).map((m) => (
+          <tr key={m.userId}><td>{m.name}</td><td>{m.locale}</td><td>{m.yearsAsAgent ?? "–"}</td><td>{[m.city, m.state].filter(Boolean).join(", ")}</td>
+            <td><input type="checkbox" checked={m.isModerator} aria-label="Moderator" onChange={(e) => run(() => api(`/v1/admin/groups/${groupId}/members`, { method: "POST", json: { userIds: [m.userId], isModerator: e.target.checked } }))} /></td>
+            <td><button className="secondary small" onClick={() => run(() => api(`/v1/admin/groups/${groupId}/members/${m.userId}`, { method: "DELETE" }))}>Remove</button></td></tr>
+        ))}</tbody></table>
+      {data?.length === 0 && <p className="muted">No members yet.</p>}
+    </div>
   );
 }

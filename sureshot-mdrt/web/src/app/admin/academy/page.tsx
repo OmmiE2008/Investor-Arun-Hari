@@ -5,7 +5,7 @@ import { ErrorBox } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useAdminLoad } from "@/components/admin/kit";
 
-type Course = { id: string; title: string; description: string; dimension?: string; lessons: number; isPublished: boolean };
+type Course = { id: string; title: string; description: string; dimension?: string; lessons: number; isPublished: boolean; archivedAt?: string; rating?: number; ratings?: number };
 type Quiz = { question: string; options: string[]; correctIndex: number };
 type Lesson = { id?: string; order: number; title: string; kind: "Article" | "Video" | "Quiz"; body: string; videoUrl?: string; minutes: number; quiz: Quiz[]; passMark: number; completions?: number };
 type CourseForm = { id?: string; title: string; description: string; dimension: string; sortOrder: number; isPublished: boolean };
@@ -63,7 +63,15 @@ export default function AcademyPage() {
                 <h2 style={{ margin: 0 }}>{course.title}</h2>
                 <button className="secondary small" onClick={() => setCf({ id: course.id, title: course.title, description: course.description, dimension: course.dimension ?? "", sortOrder: 0, isPublished: course.isPublished })}>Edit course</button>
               </div>
+              <div className="row" style={{ marginBottom: 8 }}>
+                {course.archivedAt ? <span className="badge Draft">Archived</span> : null}
+                <span className="muted">{course.ratings ? `Rated ${course.rating?.toFixed(1)} / 5 by ${course.ratings}` : "No ratings yet"}</span>
+                <span className="spacer" />
+                <button className="secondary small" onClick={async () => { setErr(null); try { await api(`/v1/admin/academy/courses/${course.id}/archive`, { method: "POST", json: { archived: !course.archivedAt } }); courses.reload(); } catch (e) { setErr(e); } }}>{course.archivedAt ? "Restore" : "Archive"}</button>
+              </div>
+              <ErrorBox error={err} />
               <Lessons courseId={course.id} onChanged={courses.reload} />
+              <Feedback courseId={course.id} />
             </>
           )}
           {!course && !cf && <p className="muted">Pick a course, or add a new one.</p>}
@@ -139,5 +147,17 @@ function Lessons({ courseId, onChanged }: { courseId: string; onChanged: () => v
         </div>
       )}
     </>
+  );
+}
+
+function Feedback({ courseId }: { courseId: string }) {
+  const { data, error } = useAdminLoad<{ id: string; rating: number; comment?: string; at: string; lessonId?: string }[]>(`/v1/admin/academy/courses/${courseId}/feedback`);
+  return (
+    <section className="stack" style={{ gap: 4, marginTop: 14 }}>
+      <strong>Agent feedback</strong>
+      <ErrorBox error={error} />
+      {(data ?? []).map((f) => <div key={f.id} className="qrow"><div className="meta"><span>{"★".repeat(f.rating)}{"☆".repeat(Math.max(0, 5 - f.rating))}</span><span>{new Date(f.at).toLocaleDateString("en-IN")}</span></div>{f.comment || <span className="muted">No comment</span>}</div>)}
+      {data?.length === 0 && <p className="muted">No feedback yet.</p>}
+    </section>
   );
 }

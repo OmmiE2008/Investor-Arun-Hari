@@ -11,16 +11,21 @@ type Achievement = { id: string; code: string; name: string; description: string
 /** Rewards and achievements: proposed rewards are approved by a second person, then fulfilled with a note. Badges are awarded automatically each night. */
 export default function RewardsPage() {
   const [tab, setTab] = useState("Proposed");
-  const rewards = useAdminLoad<Reward[]>(tab === "badges" ? null : `/v1/admin/rewards?status=${tab}`);
+  const rewards = useAdminLoad<Reward[]>(tab === "badges" || tab === "ledger" ? null : `/v1/admin/rewards?status=${tab}`);
   const badges = useAdminLoad<Achievement[]>(tab === "badges" ? "/v1/admin/achievements" : null);
+  const ledger = useAdminLoad<{ id: string; agentName: string; type: string; amount: number; reference: string; effectiveFrom: string; postedAt: string }[]>(tab === "ledger" ? "/v1/admin/rewards/ledger" : null);
   const [note, setNote] = useState("");
   const [err, setErr] = useState<unknown>(null);
   return (
     <>
       <h1>Rewards</h1>
-      <Tabs tabs={[["Proposed", "To approve"], ["Approved", "To fulfil"], ["Fulfilled", "Fulfilled"], ["badges", "Achievement badges"]]} value={tab} onChange={setTab} />
+      <Tabs tabs={[["Proposed", "To approve"], ["Approved", "To fulfil"], ["Fulfilled", "Fulfilled"], ["badges", "Achievement badges"], ["ledger", "Reward ledger"]]} value={tab} onChange={setTab} />
       <ErrorBox error={err || rewards.error || badges.error} />
-      {tab !== "badges" && (
+      {tab === "ledger" && (
+        <table><thead><tr><th>Agent</th><th>Type</th><th>Amount</th><th>Reference</th><th>Effective</th><th>Posted</th></tr></thead>
+          <tbody>{(ledger.data ?? []).map((l) => <tr key={l.id}><td>{l.agentName}</td><td>{l.type}</td><td>{inr(l.amount)}</td><td>{l.reference}</td><td>{l.effectiveFrom}</td><td>{when(l.postedAt)}</td></tr>)}</tbody></table>
+      )}
+      {tab !== "badges" && tab !== "ledger" && (
         <table><thead><tr><th>Agent</th><th>Reward</th><th>Kind</th><th>Value</th><th>Evidence</th><th>Proposed</th><th /></tr></thead>
           <tbody>{(rewards.data ?? []).map((r) => (
             <tr key={r.id}><td><strong>{r.agentName}</strong></td><td>{r.title}<div className="muted">{r.description}</div></td><td>{r.kind}</td><td>{r.value != null ? inr(r.value) : "–"}</td>
