@@ -11,7 +11,7 @@ namespace Sureshot.Application.Daily;
 
 public record ReportDto(Guid Id, DateOnly Date, int ProgrammeDay, Dictionary<string, decimal> Values, string? Note, ReportStatus Status, DateTimeOffset SubmittedAt, bool Editable);
 public record SaveReportRequest(DateOnly Date, Dictionary<string, decimal> Values, string? Note);
-public record Discipline(int? Score, int Streak, int OnTime, int Late, int Missed, int EligibleDays);
+public record Discipline(int? Score, int Streak, int OnTime, int Late, int Missed, int EligibleDays, int? Trend = null);
 public record EventDto(Guid Id, Guid? CohortId, DateOnly Date, TimeOnly? StartTime, int? DurationMinutes, EventKind Kind, string Title, string? Description,
     string? JoinUrl, bool Mandatory, bool Attended);
 public record SaveEventRequest(Guid? CohortId, DateOnly Date, TimeOnly? StartTime, int? DurationMinutes, EventKind Kind, string Title,

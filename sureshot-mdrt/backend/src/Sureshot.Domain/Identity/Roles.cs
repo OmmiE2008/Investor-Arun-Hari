@@ -59,5 +59,9 @@ public static class SystemRoles
     public const string Admin = "admin";
     public const string PartnerAdmin = "partner_admin";
     public const string Mentor = "mentor";
+    public const string DepartmentAdmin = "department_admin";
+    public const string Moderator = "moderator";
+    public const string Verifier = "business_verifier";
+    public const string Auditor = "auditor";
     public const string Agent = "agent";
 }

@@ -972,6 +972,647 @@ namespace Sureshot.Infrastructure.Persistence.Migrations
                     b.ToTable("goal_versions", "goals");
                 });
 
+            modelBuilder.Entity("Sureshot.Domain.Governance.AccountabilityCase", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AgentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("agent_id");
+
+                    b.Property<string>("AgentResponse")
+                        .HasColumnType("text")
+                        .HasColumnName("agent_response");
+
+                    b.Property<DateTimeOffset?>("AppealDueAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("appeal_due_at");
+
+                    b.Property<string>("AppealText")
+                        .HasColumnType("text")
+                        .HasColumnName("appeal_text");
+
+                    b.Property<DateTimeOffset?>("AppealedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("appealed_at");
+
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by");
+
+                    b.Property<string>("DecisionReason")
+                        .HasColumnType("text")
+                        .HasColumnName("decision_reason");
+
+                    b.Property<string>("FinalAction")
+                        .HasColumnType("text")
+                        .HasColumnName("final_action");
+
+                    b.Property<decimal?>("FinalAmount")
+                        .HasColumnType("numeric")
+                        .HasColumnName("final_amount");
+
+                    b.Property<DateTimeOffset?>("NoticeIssuedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("notice_issued_at");
+
+                    b.Property<string>("NoticeText")
+                        .HasColumnType("text")
+                        .HasColumnName("notice_text");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("number");
+
+                    b.Property<Guid>("PolicyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("policy_id");
+
+                    b.Property<int>("PolicyVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("policy_version");
+
+                    b.Property<string>("ProposedAction")
+                        .HasColumnType("text")
+                        .HasColumnName("proposed_action");
+
+                    b.Property<decimal?>("ProposedAmount")
+                        .HasColumnType("numeric")
+                        .HasColumnName("proposed_amount");
+
+                    b.Property<DateTimeOffset>("RaisedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("raised_at");
+
+                    b.Property<Guid>("RaisedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("raised_by");
+
+                    b.Property<DateTimeOffset?>("RespondedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("responded_at");
+
+                    b.Property<DateTimeOffset?>("ResponseDueAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("response_due_at");
+
+                    b.Property<Guid?>("ReviewerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reviewer_id");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("source");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Summary")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("summary");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cases");
+
+                    b.HasIndex("Number")
+                        .IsUnique()
+                        .HasDatabaseName("ix_cases_number");
+
+                    b.HasIndex("PolicyId")
+                        .HasDatabaseName("ix_cases_policy_id");
+
+                    b.HasIndex("AgentId", "Status")
+                        .HasDatabaseName("ix_cases_agent_id_status");
+
+                    b.ToTable("cases", "governance", t =>
+                        {
+                            t.HasCheckConstraint("ck_case_final_amount", "final_amount IS NULL OR decided_by IS NOT NULL");
+                        });
+                });
+
+            modelBuilder.Entity("Sureshot.Domain.Governance.AccountabilityPolicy", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Actions")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("actions");
+
+                    b.Property<decimal?>("Amount")
+                        .HasColumnType("numeric")
+                        .HasColumnName("amount");
+
+                    b.Property<string>("AmountFormula")
+                        .HasColumnType("text")
+                        .HasColumnName("amount_formula");
+
+                    b.Property<string>("AppealProcess")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("appeal_process");
+
+                    b.Property<int>("AppealWindowDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("appeal_window_days");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("code");
+
+                    b.Property<int>("Consequence")
+                        .HasColumnType("integer")
+                        .HasColumnName("consequence");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateOnly?>("EffectiveFrom")
+                        .HasColumnType("date")
+                        .HasColumnName("effective_from");
+
+                    b.Property<string>("EvidenceRequired")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("evidence_required");
+
+                    b.Property<string>("FinalAuthority")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("final_authority");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("LegalReviewNote")
+                        .HasColumnType("text")
+                        .HasColumnName("legal_review_note");
+
+                    b.Property<DateTimeOffset?>("LegalReviewRecordedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("legal_review_recorded_at");
+
+                    b.Property<Guid?>("LegalReviewRecordedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("legal_review_recorded_by");
+
+                    b.Property<bool>("LegallyReviewed")
+                        .HasColumnType("boolean")
+                        .HasColumnName("legally_reviewed");
+
+                    b.Property<decimal?>("MaxLiability")
+                        .HasColumnType("numeric")
+                        .HasColumnName("max_liability");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<int>("NoticePeriodDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("notice_period_days");
+
+                    b.Property<DateTimeOffset?>("PublishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("published_at");
+
+                    b.Property<int>("ResponseWindowDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("response_window_days");
+
+                    b.Property<string>("Trigger")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("trigger");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_policies");
+
+                    b.HasIndex("Code", "Version")
+                        .IsUnique()
+                        .HasDatabaseName("ix_policies_code_version");
+
+                    b.ToTable("policies", "governance", t =>
+                        {
+                            t.HasCheckConstraint("ck_policy_money", "consequence = 0 OR (max_liability > 0 AND (amount IS NULL OR amount <= max_liability))");
+                        });
+                });
+
+            modelBuilder.Entity("Sureshot.Domain.Governance.Achievement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("code");
+
+                    b.Property<int>("Criterion")
+                        .HasColumnType("integer")
+                        .HasColumnName("criterion");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("description");
+
+                    b.Property<string>("Icon")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("icon");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NameI18n")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("name_i18n");
+
+                    b.Property<bool>("ProposeReward")
+                        .HasColumnType("boolean")
+                        .HasColumnName("propose_reward");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.Property<decimal>("Threshold")
+                        .HasColumnType("numeric")
+                        .HasColumnName("threshold");
+
+                    b.HasKey("Id")
+                        .HasName("pk_achievements");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_achievements_code");
+
+                    b.ToTable("achievements", "governance");
+                });
+
+            modelBuilder.Entity("Sureshot.Domain.Governance.AgentAchievement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AchievementId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("achievement_id");
+
+                    b.Property<DateTimeOffset>("EarnedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("earned_at");
+
+                    b.Property<string>("Evidence")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("evidence");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_agent_achievements");
+
+                    b.HasIndex("UserId", "AchievementId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_agent_achievements_user_id_achievement_id");
+
+                    b.ToTable("agent_achievements", "governance");
+                });
+
+            modelBuilder.Entity("Sureshot.Domain.Governance.CaseEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<Guid>("CaseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("case_id");
+
+                    b.Property<int?>("From")
+                        .HasColumnType("integer")
+                        .HasColumnName("from");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("text")
+                        .HasColumnName("note");
+
+                    b.Property<int>("To")
+                        .HasColumnType("integer")
+                        .HasColumnName("to");
+
+                    b.HasKey("Id")
+                        .HasName("pk_case_events");
+
+                    b.HasIndex("CaseId", "At")
+                        .HasDatabaseName("ix_case_events_case_id_at");
+
+                    b.ToTable("case_events", "governance");
+                });
+
+            modelBuilder.Entity("Sureshot.Domain.Governance.CaseEvidence", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AddedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("added_by");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<Guid>("CaseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("case_id");
+
+                    b.Property<string>("DataJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("data_json");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("description");
+
+                    b.Property<Guid?>("FileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("file_id");
+
+                    b.Property<string>("Party")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("party");
+
+                    b.HasKey("Id")
+                        .HasName("pk_case_evidence");
+
+                    b.HasIndex("CaseId")
+                        .HasDatabaseName("ix_case_evidence_case_id");
+
+                    b.ToTable("case_evidence", "governance");
+                });
+
+            modelBuilder.Entity("Sureshot.Domain.Governance.PenaltyLedgerEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AgentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("agent_id");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("numeric")
+                        .HasColumnName("amount");
+
+                    b.Property<Guid?>("CaseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("case_id");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("currency");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date")
+                        .HasColumnName("effective_from");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("text")
+                        .HasColumnName("note");
+
+                    b.Property<DateTimeOffset>("PostedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("posted_at");
+
+                    b.Property<Guid>("PostedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("posted_by");
+
+                    b.Property<string>("Reference")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("reference");
+
+                    b.Property<Guid?>("ReversesEntryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reverses_entry_id");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("integer")
+                        .HasColumnName("type");
+
+                    b.HasKey("Id")
+                        .HasName("pk_penalty_ledger");
+
+                    b.HasIndex("AgentId")
+                        .HasDatabaseName("ix_penalty_ledger_agent_id");
+
+                    b.HasIndex("CaseId")
+                        .HasDatabaseName("ix_penalty_ledger_case_id");
+
+                    b.HasIndex("ReversesEntryId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_penalty_ledger_reverses_entry_id")
+                        .HasFilter("reverses_entry_id IS NOT NULL");
+
+                    b.ToTable("penalty_ledger", "governance");
+                });
+
+            modelBuilder.Entity("Sureshot.Domain.Governance.Reward", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AgentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("agent_id");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by");
+
+                    b.Property<string>("DecisionNote")
+                        .HasColumnType("text")
+                        .HasColumnName("decision_note");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("text")
+                        .HasColumnName("description");
+
+                    b.Property<string>("Evidence")
+                        .HasColumnType("text")
+                        .HasColumnName("evidence");
+
+                    b.Property<DateTimeOffset?>("FulfilledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fulfilled_at");
+
+                    b.Property<string>("FulfilmentNote")
+                        .HasColumnType("text")
+                        .HasColumnName("fulfilment_note");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer")
+                        .HasColumnName("kind");
+
+                    b.Property<DateTimeOffset>("ProposedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("proposed_at");
+
+                    b.Property<Guid>("ProposedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("proposed_by");
+
+                    b.Property<string>("SourceKey")
+                        .HasColumnType("text")
+                        .HasColumnName("source_key");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("title");
+
+                    b.Property<decimal?>("Value")
+                        .HasColumnType("numeric")
+                        .HasColumnName("value");
+
+                    b.HasKey("Id")
+                        .HasName("pk_rewards");
+
+                    b.HasIndex("AgentId", "Status")
+                        .HasDatabaseName("ix_rewards_agent_id_status");
+
+                    b.ToTable("rewards", "governance");
+                });
+
+            modelBuilder.Entity("Sureshot.Domain.Governance.RewardLedgerEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AgentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("agent_id");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("numeric")
+                        .HasColumnName("amount");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("currency");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date")
+                        .HasColumnName("effective_from");
+
+                    b.Property<DateTimeOffset>("PostedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("posted_at");
+
+                    b.Property<Guid>("PostedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("posted_by");
+
+                    b.Property<string>("Reference")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("reference");
+
+                    b.Property<Guid>("RewardId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reward_id");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("integer")
+                        .HasColumnName("type");
+
+                    b.HasKey("Id")
+                        .HasName("pk_reward_ledger");
+
+                    b.HasIndex("AgentId")
+                        .HasDatabaseName("ix_reward_ledger_agent_id");
+
+                    b.HasIndex("RewardId")
+                        .HasDatabaseName("ix_reward_ledger_reward_id");
+
+                    b.ToTable("reward_ledger", "governance");
+                });
+
             modelBuilder.Entity("Sureshot.Domain.Identity.AccessRequest", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1912,6 +2553,10 @@ namespace Sureshot.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("activity_code");
 
+                    b.Property<decimal?>("CapPerAgent")
+                        .HasColumnType("numeric")
+                        .HasColumnName("cap_per_agent");
+
                     b.Property<Guid?>("CohortId")
                         .HasColumnType("uuid")
                         .HasColumnName("cohort_id");
@@ -1929,6 +2574,11 @@ namespace Sureshot.Infrastructure.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("end_date");
 
+                    b.Property<string>("GroupIds")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("group_ids");
+
                     b.Property<bool>("IsPublished")
                         .HasColumnType("boolean")
                         .HasColumnName("is_published");
@@ -1937,23 +2587,135 @@ namespace Sureshot.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("metric");
 
+                    b.Property<int>("Mode")
+                        .HasColumnType("integer")
+                        .HasColumnName("mode");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("name");
 
+                    b.Property<string>("Period")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("period");
+
+                    b.Property<decimal>("PointsPerUnit")
+                        .HasColumnType("numeric")
+                        .HasColumnName("points_per_unit");
+
                     b.Property<string>("Prize")
                         .HasColumnType("text")
                         .HasColumnName("prize");
+
+                    b.Property<string>("Rules")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("rules");
+
+                    b.Property<int>("RulesVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("rules_version");
 
                     b.Property<DateOnly>("StartDate")
                         .HasColumnType("date")
                         .HasColumnName("start_date");
 
+                    b.Property<string>("TieBreak")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("tie_break");
+
                     b.HasKey("Id")
                         .HasName("pk_competitions");
 
                     b.ToTable("competitions", "performance");
+                });
+
+            modelBuilder.Entity("Sureshot.Domain.Performance.CompetitionCorrection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AgentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("agent_id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<Guid>("By")
+                        .HasColumnType("uuid")
+                        .HasColumnName("by");
+
+                    b.Property<Guid>("CompetitionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("competition_id");
+
+                    b.Property<bool>("Disqualified")
+                        .HasColumnType("boolean")
+                        .HasColumnName("disqualified");
+
+                    b.Property<decimal>("PointsAdjustment")
+                        .HasColumnType("numeric")
+                        .HasColumnName("points_adjustment");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.HasKey("Id")
+                        .HasName("pk_competition_corrections");
+
+                    b.HasIndex("CompetitionId", "AgentId")
+                        .HasDatabaseName("ix_competition_corrections_competition_id_agent_id");
+
+                    b.ToTable("competition_corrections", "performance");
+                });
+
+            modelBuilder.Entity("Sureshot.Domain.Performance.LeaderboardSnapshot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CompetitionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("competition_id");
+
+                    b.Property<bool>("IsFinal")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_final");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("label");
+
+                    b.Property<DateTimeOffset>("PublishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("published_at");
+
+                    b.Property<Guid>("PublishedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("published_by");
+
+                    b.Property<string>("RowsJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("rows_json");
+
+                    b.HasKey("Id")
+                        .HasName("pk_leaderboard_snapshots");
+
+                    b.HasIndex("CompetitionId", "PublishedAt")
+                        .HasDatabaseName("ix_leaderboard_snapshots_competition_id_published_at");
+
+                    b.ToTable("leaderboard_snapshots", "performance");
                 });
 
             modelBuilder.Entity("Sureshot.Domain.Performance.Notice", b =>
@@ -2370,6 +3132,71 @@ namespace Sureshot.Infrastructure.Persistence.Migrations
                     b.ToTable("translation_strings", "i18n");
                 });
 
+            modelBuilder.Entity("Sureshot.Domain.Programme.AgentGroup", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("CohortId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cohort_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("description");
+
+                    b.Property<bool>("HasRoom")
+                        .HasColumnType("boolean")
+                        .HasColumnName("has_room");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<string>("PinnedMessage")
+                        .HasColumnType("text")
+                        .HasColumnName("pinned_message");
+
+                    b.Property<string>("RuleLocale")
+                        .HasColumnType("text")
+                        .HasColumnName("rule_locale");
+
+                    b.Property<int?>("RuleMaxYears")
+                        .HasColumnType("integer")
+                        .HasColumnName("rule_max_years");
+
+                    b.Property<int?>("RuleMinYears")
+                        .HasColumnType("integer")
+                        .HasColumnName("rule_min_years");
+
+                    b.Property<string>("RuleRegion")
+                        .HasColumnType("text")
+                        .HasColumnName("rule_region");
+
+                    b.HasKey("Id")
+                        .HasName("pk_groups");
+
+                    b.HasIndex("CohortId", "Name")
+                        .HasDatabaseName("ix_groups_cohort_id_name");
+
+                    b.ToTable("groups", "programme");
+                });
+
             modelBuilder.Entity("Sureshot.Domain.Programme.Cohort", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2472,6 +3299,77 @@ namespace Sureshot.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_enrolments_user_id_cohort_id");
 
                     b.ToTable("enrolments", "programme");
+                });
+
+            modelBuilder.Entity("Sureshot.Domain.Programme.GroupMember", b =>
+                {
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("group_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<DateTimeOffset>("AddedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("added_at");
+
+                    b.Property<bool>("IsModerator")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_moderator");
+
+                    b.HasKey("GroupId", "UserId")
+                        .HasName("pk_group_members");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_group_members_user_id");
+
+                    b.ToTable("group_members", "programme");
+                });
+
+            modelBuilder.Entity("Sureshot.Domain.Programme.GroupMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AuthorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("author_id");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("body");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("group_id");
+
+                    b.Property<Guid?>("ModeratedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("moderated_by");
+
+                    b.Property<string>("ModerationNote")
+                        .HasColumnType("text")
+                        .HasColumnName("moderation_note");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_group_messages");
+
+                    b.HasIndex("GroupId", "Status", "CreatedAt")
+                        .HasDatabaseName("ix_group_messages_group_id_status_created_at");
+
+                    b.ToTable("group_messages", "community");
                 });
 
             modelBuilder.Entity("Sureshot.Domain.Assessment.Answer", b =>
@@ -2593,6 +3491,42 @@ namespace Sureshot.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_goal_versions_enrolments_enrolment_id");
+                });
+
+            modelBuilder.Entity("Sureshot.Domain.Governance.AccountabilityCase", b =>
+                {
+                    b.HasOne("Sureshot.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("AgentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cases_users_agent_id");
+
+                    b.HasOne("Sureshot.Domain.Governance.AccountabilityPolicy", null)
+                        .WithMany()
+                        .HasForeignKey("PolicyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_cases_policies_policy_id");
+                });
+
+            modelBuilder.Entity("Sureshot.Domain.Governance.PenaltyLedgerEntry", b =>
+                {
+                    b.HasOne("Sureshot.Domain.Governance.AccountabilityCase", null)
+                        .WithMany()
+                        .HasForeignKey("CaseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_penalty_ledger_cases_case_id");
+                });
+
+            modelBuilder.Entity("Sureshot.Domain.Governance.RewardLedgerEntry", b =>
+                {
+                    b.HasOne("Sureshot.Domain.Governance.Reward", null)
+                        .WithMany()
+                        .HasForeignKey("RewardId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_reward_ledger_rewards_reward_id");
                 });
 
             modelBuilder.Entity("Sureshot.Domain.Identity.AccessRequest", b =>
@@ -2751,6 +3685,16 @@ namespace Sureshot.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_enrolments_users_user_id");
 
                     b.Navigation("Cohort");
+                });
+
+            modelBuilder.Entity("Sureshot.Domain.Programme.GroupMember", b =>
+                {
+                    b.HasOne("Sureshot.Domain.Programme.AgentGroup", null)
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_group_members_groups_group_id");
                 });
 
             modelBuilder.Entity("Sureshot.Domain.Assessment.AssessmentAttempt", b =>

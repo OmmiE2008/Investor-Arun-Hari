@@ -23,6 +23,7 @@ public class SettingsService(IAppDbContext db)
         ["performance.green_from"] = ("80", "Performance score (0-100) from which an agent's app turns green."),
         ["performance.amber_from"] = ("50", "Performance score from which the app is orange; below this it is red."),
         ["community.max_post_length"] = ("1000", "Longest community post."),
+        ["accountability.settlement_date"] = ("2028-01-01", "Date from which approved rewards and penalties take effect (the brief: review and settlement in January 2028)."),
     };
 
     public async Task<int> GetIntAsync(string key, CancellationToken ct = default)

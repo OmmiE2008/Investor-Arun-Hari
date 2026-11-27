@@ -1,3 +1,4 @@
+using Sureshot.Application.Governance;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -68,6 +69,12 @@ public static class DependencyInjection
         services.AddScoped<PerformanceScoreService>();
         services.AddScoped<Agent360Service>();
         services.AddScoped<ReportService>();
+        services.AddSingleton<PrivacyGuard>();
+        services.AddScoped<GroupService>();
+        services.AddScoped<PolicyService>();
+        services.AddScoped<CaseService>();
+        services.AddScoped<RewardService>();
+        services.AddScoped<AchievementService>();
         services.AddScoped<Seeder>();
         return services;
     }

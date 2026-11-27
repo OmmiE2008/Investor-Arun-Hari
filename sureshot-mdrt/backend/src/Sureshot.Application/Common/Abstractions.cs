@@ -1,3 +1,4 @@
+using Sureshot.Domain.Governance;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Sureshot.Domain.Assessment;
@@ -64,6 +65,20 @@ public interface IAppDbContext
     DbSet<BusinessEntry> BusinessEntries { get; }
     DbSet<Competition> Competitions { get; }
     DbSet<Notice> Notices { get; }
+    DbSet<AccountabilityPolicy> AccountabilityPolicies { get; }
+    DbSet<AccountabilityCase> AccountabilityCases { get; }
+    DbSet<CaseEvidence> CaseEvidence { get; }
+    DbSet<CaseEvent> CaseEvents { get; }
+    DbSet<PenaltyLedgerEntry> PenaltyLedger { get; }
+    DbSet<Reward> Rewards { get; }
+    DbSet<RewardLedgerEntry> RewardLedger { get; }
+    DbSet<Achievement> Achievements { get; }
+    DbSet<AgentAchievement> AgentAchievements { get; }
+    DbSet<AgentGroup> AgentGroups { get; }
+    DbSet<GroupMember> GroupMembers { get; }
+    DbSet<GroupMessage> GroupMessages { get; }
+    DbSet<CompetitionCorrection> CompetitionCorrections { get; }
+    DbSet<LeaderboardSnapshot> LeaderboardSnapshots { get; }
 
     DatabaseFacade Database { get; }
     Task<int> SaveChangesAsync(CancellationToken ct = default);

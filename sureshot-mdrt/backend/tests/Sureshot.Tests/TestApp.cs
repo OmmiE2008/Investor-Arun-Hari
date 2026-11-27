@@ -180,6 +180,20 @@ public class TestApp : WebApplicationFactory<Program>, IAsyncLifetime
 
     public static DateOnly TodayIst() => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("Asia/Kolkata")).DateTime);
 
+    /// <summary>A staff member with one role, fully onboarded (own password, authenticator if the role needs it, consent).</summary>
+    public async Task<(Session Session, Guid Id)> StaffAsync(string roleCode, string scope = "All", Guid? cohortId = null)
+    {
+        var owner = await OwnerAsync();
+        var res = await owner.Client.PostAsJsonAsync("/v1/admin/staff", new { fullName = "Staff " + roleCode, email = $"{roleCode}{Guid.NewGuid():N}@example.com", roleCode, scope, cohortId });
+        var creds = await Session.ReadAsync(res, HttpStatusCode.OK);
+        var temp = creds["temporaryPassword"]!.GetValue<string>();
+        var s = await LoginAsync(creds["identifier"]!.GetValue<string>(), temp);
+        await s.ChangePasswordAsync(temp, "Staff-Strong-Pass-" + Guid.NewGuid().ToString("N")[..6]);
+        if (s.NextStep == "mfa_setup") await s.EnableMfaAsync();
+        await s.AcceptRequiredConsentsAsync();
+        return (s, Guid.Parse(creds["userId"]!.GetValue<string>()));
+    }
+
     /// <summary>An agent who has finished onboarding.</summary>
     public async Task<(Session Session, Guid Id)> OnboardedAgentAsync(Guid cohortId)
     {

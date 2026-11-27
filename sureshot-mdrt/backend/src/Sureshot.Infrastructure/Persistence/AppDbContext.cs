@@ -1,3 +1,4 @@
+using Sureshot.Domain.Governance;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Sureshot.Application.Common;
@@ -66,6 +67,20 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<BusinessEntry> BusinessEntries => Set<BusinessEntry>();
     public DbSet<Competition> Competitions => Set<Competition>();
     public DbSet<Notice> Notices => Set<Notice>();
+    public DbSet<AccountabilityPolicy> AccountabilityPolicies => Set<AccountabilityPolicy>();
+    public DbSet<AccountabilityCase> AccountabilityCases => Set<AccountabilityCase>();
+    public DbSet<CaseEvidence> CaseEvidence => Set<CaseEvidence>();
+    public DbSet<CaseEvent> CaseEvents => Set<CaseEvent>();
+    public DbSet<PenaltyLedgerEntry> PenaltyLedger => Set<PenaltyLedgerEntry>();
+    public DbSet<Reward> Rewards => Set<Reward>();
+    public DbSet<RewardLedgerEntry> RewardLedger => Set<RewardLedgerEntry>();
+    public DbSet<Achievement> Achievements => Set<Achievement>();
+    public DbSet<AgentAchievement> AgentAchievements => Set<AgentAchievement>();
+    public DbSet<AgentGroup> AgentGroups => Set<AgentGroup>();
+    public DbSet<GroupMember> GroupMembers => Set<GroupMember>();
+    public DbSet<GroupMessage> GroupMessages => Set<GroupMessage>();
+    public DbSet<CompetitionCorrection> CompetitionCorrections => Set<CompetitionCorrection>();
+    public DbSet<LeaderboardSnapshot> LeaderboardSnapshots => Set<LeaderboardSnapshot>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -346,6 +361,59 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         });
         b.Entity<Competition>(e => e.ToTable("competitions", "performance"));
         b.Entity<Notice>(e => { e.ToTable("notices", "performance"); e.HasIndex(x => x.AgentId); });
+        ConfigureGovernance(b);
+    }
+
+    private static void ConfigureGovernance(ModelBuilder b)
+    {
+        const string s = "governance";
+        b.Entity<Competition>(e => e.Property(x => x.GroupIds).HasJson());
+        b.Entity<CompetitionCorrection>(e => { e.ToTable("competition_corrections", "performance"); e.HasIndex(x => new { x.CompetitionId, x.AgentId }); });
+        b.Entity<LeaderboardSnapshot>(e => { e.ToTable("leaderboard_snapshots", "performance"); e.HasIndex(x => new { x.CompetitionId, x.PublishedAt }); e.Property(x => x.RowsJson).HasColumnType("jsonb"); });
+        b.Entity<AccountabilityPolicy>(e =>
+        {
+            e.ToTable("policies", s);
+            e.HasIndex(x => new { x.Code, x.Version }).IsUnique();
+            e.Property(x => x.Actions).HasJson();
+            e.Ignore(x => x.ConsentKey);
+            e.ToTable(t => t.HasCheckConstraint("ck_policy_money", "consequence = 0 OR (max_liability > 0 AND (amount IS NULL OR amount <= max_liability))"));
+        });
+        b.Entity<AccountabilityCase>(e =>
+        {
+            e.ToTable("cases", s);
+            e.HasIndex(x => x.Number).IsUnique();
+            e.HasIndex(x => new { x.AgentId, x.Status });
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.AgentId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<AccountabilityPolicy>().WithMany().HasForeignKey(x => x.PolicyId).OnDelete(DeleteBehavior.Restrict);
+            e.ToTable(t => t.HasCheckConstraint("ck_case_final_amount", "final_amount IS NULL OR decided_by IS NOT NULL"));
+        });
+        b.Entity<CaseEvidence>(e => { e.ToTable("case_evidence", s); e.HasIndex(x => x.CaseId); e.Property(x => x.DataJson).HasColumnType("jsonb"); });
+        b.Entity<CaseEvent>(e => { e.ToTable("case_events", s); e.HasIndex(x => new { x.CaseId, x.At }); });
+        b.Entity<PenaltyLedgerEntry>(e =>
+        {
+            e.ToTable("penalty_ledger", s);
+            e.HasIndex(x => x.AgentId);
+            e.HasIndex(x => x.ReversesEntryId).IsUnique().HasFilter("reverses_entry_id IS NOT NULL");
+            e.HasOne<AccountabilityCase>().WithMany().HasForeignKey(x => x.CaseId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<Reward>(e => { e.ToTable("rewards", s); e.HasIndex(x => new { x.AgentId, x.Status }); });
+        b.Entity<RewardLedgerEntry>(e =>
+        {
+            e.ToTable("reward_ledger", s);
+            e.HasIndex(x => x.AgentId);
+            e.HasOne<Reward>().WithMany().HasForeignKey(x => x.RewardId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<Achievement>(e => { e.ToTable("achievements", s); e.HasIndex(x => x.Code).IsUnique(); e.Property(x => x.NameI18n).HasJson(); });
+        b.Entity<AgentAchievement>(e => { e.ToTable("agent_achievements", s); e.HasIndex(x => new { x.UserId, x.AchievementId }).IsUnique(); });
+        b.Entity<AgentGroup>(e => { e.ToTable("groups", "programme"); e.HasIndex(x => new { x.CohortId, x.Name }); e.Ignore(x => x.HasRule); });
+        b.Entity<GroupMember>(e =>
+        {
+            e.ToTable("group_members", "programme");
+            e.HasKey(x => new { x.GroupId, x.UserId });
+            e.HasIndex(x => x.UserId);
+            e.HasOne<AgentGroup>().WithMany().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<GroupMessage>(e => { e.ToTable("group_messages", "community"); e.HasIndex(x => new { x.GroupId, x.Status, x.CreatedAt }); });
     }
 
     private static void ConfigureGoals(ModelBuilder b)

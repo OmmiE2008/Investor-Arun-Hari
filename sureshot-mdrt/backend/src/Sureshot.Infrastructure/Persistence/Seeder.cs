@@ -37,6 +37,8 @@ public class Seeder(AppDbContext db, IPasswordService passwords, IConfiguration 
         ("accountability", "Notices and appeals (monetary penalties need signed policy, D-11)."),
         ("ai_coach", "AI coach (approved content only)."),
         ("whatsapp", "WhatsApp messages (needs provider and templates, D-10)."),
+        ("groups", "Language, experience and other groups with moderated group rooms."),
+        ("achievements", "Achievement badges and the agent's rewards."),
     };
 
     private static readonly (string Code, string English, string Native, bool Rtl, bool Enabled)[] LanguageSeed =
@@ -93,6 +95,7 @@ public class Seeder(AppDbContext db, IPasswordService passwords, IConfiguration 
 
         await SeedGoalMetricsAsync(ct);
         await SeedCoachingRulesAsync(ct);
+        await SeedAchievementsAsync(ct);
         await SeedQuestionBankAsync(now, ct);
         await SeedSuperAdminAsync(now, ct);
         if (config.GetValue<bool>("Seed:DemoCohort"))
@@ -112,10 +115,18 @@ public class Seeder(AppDbContext db, IPasswordService passwords, IConfiguration 
         {
             (SystemRoles.SuperAdmin, "Super Admin", "Owns the app and every setting.", true, p.ToArray()),
             (SystemRoles.Admin, "Programme Admin", "Runs the programme day to day.", true,
-                p.Except(new[] { Permissions.RolesManage, Permissions.SettingsManage, Permissions.FlagsManage }).ToArray()),
+                p.Except(new[] { Permissions.RolesManage, Permissions.SettingsManage, Permissions.FlagsManage, Permissions.AccountabilityPolicies, Permissions.MdrtConfigure, Permissions.AuditorRead }).ToArray()),
             (SystemRoles.PartnerAdmin, "Partner Admin", "Sees and supports the agents of their own cohort or assignment.", false,
                 PartnerPermissions),
             (SystemRoles.Mentor, "Mentor", "Coaches assigned agents.", false, MentorPermissions),
+            (SystemRoles.DepartmentAdmin, "Department Admin", "Runs one area (training, content, performance or operations); give the role only the permissions of that area.", true,
+                new[] { Permissions.UsersView, Permissions.AcademyManage, Permissions.WebinarsManage, Permissions.ContentManage, Permissions.NotifySend, Permissions.ReportsView }),
+            (SystemRoles.Moderator, "Moderator", "Reviews community posts, comments and reports. No profile access beyond names.", false,
+                new[] { Permissions.CommunityModerate }),
+            (SystemRoles.Verifier, "Business Verifier", "Checks reported business against evidence.", true,
+                new[] { Permissions.BusinessVerify }),
+            (SystemRoles.Auditor, "Auditor", "Read-only: reports, audit log and accountability records. Cannot change anything.", true,
+                new[] { Permissions.AuditorRead, Permissions.AuditView, Permissions.ReportsView, Permissions.UsersView, Permissions.GoalsView, Permissions.DailyView }),
             (SystemRoles.Agent, "Agent", "Programme participant.", false, Array.Empty<string>()),
         };
         // Permissions added in later releases are granted to system roles once; an owner's later removal sticks.
@@ -141,10 +152,34 @@ public class Seeder(AppDbContext db, IPasswordService passwords, IConfiguration 
         await db.SaveChangesAsync(ct);
     }
 
+    /// <summary>Starter badges an admin can edit or switch off. Consistency, learning and improvement first, not only sales.</summary>
+    private async Task SeedAchievementsAsync(CancellationToken ct)
+    {
+        if (await db.Achievements.AnyAsync(ct)) return;
+        var defs = new (string Code, string Name, string Desc, Sureshot.Domain.Governance.RewardKind Kind, Sureshot.Domain.Governance.AchievementCriterion C, decimal T, string Icon)[]
+        {
+            ("assessment_done", "Know yourself", "Submitted the Agent Intelligence Assessment.", Sureshot.Domain.Governance.RewardKind.Achievement, Sureshot.Domain.Governance.AchievementCriterion.AssessmentSubmitted, 1, "compass"),
+            ("streak_7", "7-day streak", "Reported every working day for a week.", Sureshot.Domain.Governance.RewardKind.Consistency, Sureshot.Domain.Governance.AchievementCriterion.ReportingStreak, 7, "flame"),
+            ("streak_30", "30-day streak", "Reported every working day for 30 days.", Sureshot.Domain.Governance.RewardKind.Consistency, Sureshot.Domain.Governance.AchievementCriterion.ReportingStreak, 30, "flame"),
+            ("streak_100", "100-day streak", "100 working days without a gap.", Sureshot.Domain.Governance.RewardKind.Consistency, Sureshot.Domain.Governance.AchievementCriterion.ReportingStreak, 100, "flame"),
+            ("discipline_80", "Disciplined", "Overall discipline of 80% or more.", Sureshot.Domain.Governance.RewardKind.Consistency, Sureshot.Domain.Governance.AchievementCriterion.DisciplineAtLeast, 80, "target"),
+            ("learner_5", "Learner", "Completed 5 lessons.", Sureshot.Domain.Governance.RewardKind.Learning, Sureshot.Domain.Governance.AchievementCriterion.LessonsCompleted, 5, "book"),
+            ("learner_25", "Scholar", "Completed 25 lessons.", Sureshot.Domain.Governance.RewardKind.Learning, Sureshot.Domain.Governance.AchievementCriterion.LessonsCompleted, 25, "book"),
+            ("webinars_4", "Regular", "Attended 4 live sessions.", Sureshot.Domain.Governance.RewardKind.Learning, Sureshot.Domain.Governance.AchievementCriterion.WebinarsAttended, 4, "video"),
+            ("improver_10", "Improver", "Discipline up 10 points on the previous 4 weeks.", Sureshot.Domain.Governance.RewardKind.Improvement, Sureshot.Domain.Governance.AchievementCriterion.ImprovementPoints, 10, "trend"),
+            ("first_policy", "First verified policy", "First policy verified in the programme.", Sureshot.Domain.Governance.RewardKind.BusinessMilestone, Sureshot.Domain.Governance.AchievementCriterion.VerifiedPolicies, 1, "shield"),
+            ("policies_25", "25 families protected", "25 verified policies.", Sureshot.Domain.Governance.RewardKind.BusinessMilestone, Sureshot.Domain.Governance.AchievementCriterion.VerifiedPolicies, 25, "shield"),
+        };
+        var i = 0;
+        foreach (var d in defs)
+            db.Achievements.Add(new Sureshot.Domain.Governance.Achievement { Code = d.Code, Name = d.Name, Description = d.Desc, Kind = d.Kind, Criterion = d.C, Threshold = d.T, Icon = d.Icon, SortOrder = i++ });
+        await db.SaveChangesAsync(ct);
+    }
+
     private static readonly string[] PartnerPermissions =
         { Permissions.UsersView, Permissions.CohortsView, Permissions.AssessmentView, Permissions.GoalsView, Permissions.DailyView, Permissions.ReportsView };
     private static readonly string[] MentorPermissions =
-        { Permissions.UsersView, Permissions.AssessmentView, Permissions.GoalsView, Permissions.DailyView, Permissions.MentorshipRespond };
+        { Permissions.UsersView, Permissions.AssessmentView, Permissions.GoalsView, Permissions.DailyView, Permissions.MentorshipRespond, Permissions.AlertsManage };
 
     /// <summary>Creates the first Super Admin from configuration (environment or secret store). Nothing is hard-coded.</summary>
     private async Task SeedSuperAdminAsync(DateTimeOffset now, CancellationToken ct)

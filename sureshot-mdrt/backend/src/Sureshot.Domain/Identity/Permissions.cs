@@ -33,6 +33,17 @@ public static class Permissions
     public const string BusinessVerify = "business.verify";
     public const string NoticesManage = "notices.manage";
     public const string ReportsView = "reports.view";
+    public const string ReportsExport = "reports.export";
+    public const string GroupsManage = "groups.manage";
+    public const string AccountabilityPolicies = "accountability.policies";
+    public const string AccountabilityCases = "accountability.cases";
+    public const string AccountabilityDecide = "accountability.decide";
+    public const string RewardsApprove = "rewards.approve";
+    public const string AlertsManage = "alerts.manage";
+    public const string WebinarsManage = "webinars.manage";
+    public const string MdrtConfigure = "mdrt.configure";
+    public const string PrivacyRequests = "privacy.requests";
+    public const string AuditorRead = "auditor.read";
 
     public static readonly IReadOnlyList<string> All = new[]
     {
@@ -42,6 +53,8 @@ public static class Permissions
         GoalsView, GoalsConfigure, GoalsResetApprove,
         DailyView, CalendarManage, LeaveApprove, NotifySend, AcademyManage, MentorshipRespond, CommunityModerate,
         ContentManage, CompetitionsManage, BusinessVerify, NoticesManage, ReportsView,
+        ReportsExport, GroupsManage, AccountabilityPolicies, AccountabilityCases, AccountabilityDecide, RewardsApprove,
+        AlertsManage, WebinarsManage, MdrtConfigure, PrivacyRequests, AuditorRead,
     };
 
     /// <summary>Permissions whose holders must use MFA (approve, export or configure).</summary>
@@ -50,6 +63,7 @@ public static class Permissions
         UsersApprove, UsersManage, RolesManage, CohortsManage, SettingsManage, FlagsManage,
         TranslationsManage, ConsentManage, AssessmentConfigure, AssessmentReopen, GoalsConfigure, GoalsResetApprove,
         CalendarManage, LeaveApprove, NotifySend, AcademyManage, CommunityModerate, ContentManage, CompetitionsManage,
-        BusinessVerify, NoticesManage,
+        BusinessVerify, NoticesManage, ReportsExport, GroupsManage, AccountabilityPolicies, AccountabilityCases,
+        AccountabilityDecide, RewardsApprove, AlertsManage, WebinarsManage, MdrtConfigure, PrivacyRequests,
     };
 }

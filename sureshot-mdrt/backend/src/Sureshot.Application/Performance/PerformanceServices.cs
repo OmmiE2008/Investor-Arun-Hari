@@ -108,14 +108,20 @@ public class BusinessService(IAppDbContext db, ICurrentUser current, IClock cloc
 // ---------- Competitions ----------
 
 public record CompetitionDto(Guid Id, Guid? CohortId, string Name, string Description, CompetitionMetric Metric, string? ActivityCode, DateOnly StartDate, DateOnly EndDate,
-    string? Prize, bool IsPublished, string State);
+    string? Prize, bool IsPublished, string State, CompetitionMode Mode = CompetitionMode.Individual, List<Guid>? GroupIds = null, decimal PointsPerUnit = 1,
+    decimal? CapPerAgent = null, string TieBreak = "verified_then_name", string Rules = "", int RulesVersion = 1, string Period = "custom");
 public record SaveCompetitionRequest(Guid? CohortId, string Name, string? Description, CompetitionMetric Metric, string? ActivityCode, DateOnly StartDate, DateOnly EndDate,
-    string? Prize, bool IsPublished);
-public record LeaderRow(int Rank, Guid AgentId, string Name, string? City, decimal Value, bool Me);
-public record Leaderboard(CompetitionDto Competition, List<LeaderRow> Top, LeaderRow? MyRow);
+    string? Prize, bool IsPublished, CompetitionMode Mode = CompetitionMode.Individual, List<Guid>? GroupIds = null, decimal? PointsPerUnit = null,
+    decimal? CapPerAgent = null, string? TieBreak = null, string? Rules = null, string? Period = null, string? ChangeReason = null);
+public record LeaderRow(int Rank, Guid AgentId, string Name, string? City, decimal Value, bool Me, decimal Raw = 0, bool Disqualified = false, string? Adjustment = null);
+public record GroupRow(int Rank, Guid GroupId, string Name, int Members, decimal Value, bool Mine);
+public record Leaderboard(CompetitionDto Competition, List<LeaderRow> Top, LeaderRow? MyRow, List<GroupRow>? Groups = null, string? Explanation = null);
+public record CorrectionRequest(Guid AgentId, decimal PointsAdjustment, bool Disqualified, string Reason);
+public record SnapshotDto(Guid Id, string Label, DateTimeOffset PublishedAt, bool IsFinal, List<LeaderRow> Rows);
+public record PublishSnapshotRequest(string? Label, bool IsFinal);
 
 public class CompetitionService(IAppDbContext db, ICurrentUser current, IClock clock, AccessService access, AuditService audit,
-    EnrolmentLookup enrolments, DailyService daily)
+    EnrolmentLookup enrolments, DailyService daily, NotificationService notifications)
 {
     public async Task<List<CompetitionDto>> ListForMeAsync(CancellationToken ct = default)
     {
@@ -140,12 +146,28 @@ public class CompetitionService(IAppDbContext db, ICurrentUser current, IClock c
         if (string.IsNullOrWhiteSpace(req.Name)) throw AppException.Validation("competition.name", "Name the competition.");
         if (req.EndDate < req.StartDate) throw AppException.Validation("competition.dates", "The end date is before the start date.");
         if (req.Metric == CompetitionMetric.Activity && !DailyService.ActivityCodes.Contains(req.ActivityCode)) throw AppException.Validation("competition.activity", "Pick which activity counts.");
+        if (req.PointsPerUnit is <= 0) throw AppException.Validation("competition.points", "Points per unit must be above zero.");
+        if (req.CapPerAgent is <= 0) throw AppException.Validation("competition.cap", "The cap must be above zero.");
+        if (req.TieBreak is not null && req.TieBreak is not ("verified_then_name" or "name")) throw AppException.Validation("competition.tiebreak", "Unknown tie-break.");
+        if (req.Mode == CompetitionMode.Group && req.GroupIds is not { Count: >= 2 }) throw AppException.Validation("competition.groups", "A group competition needs at least two groups.");
         Competition c;
         if (id is { } cid) c = await db.Competitions.FirstOrDefaultAsync(x => x.Id == cid, ct) ?? throw AppException.NotFound("Competition");
         else { c = new Competition { CreatedAt = clock.UtcNow }; db.Competitions.Add(c); }
+        var today = DateOnly.FromDateTime(clock.UtcNow.UtcDateTime);
+        var rulesChange = id is not null && (c.Metric != req.Metric || c.ActivityCode != req.ActivityCode || c.Mode != req.Mode
+            || c.PointsPerUnit != (req.PointsPerUnit ?? c.PointsPerUnit) || c.CapPerAgent != req.CapPerAgent || c.TieBreak != (req.TieBreak ?? c.TieBreak)
+            || !c.GroupIds.SequenceEqual(req.GroupIds ?? new()) || c.StartDate != req.StartDate);
+        // Rules are published before the start and fixed after it, except by an audited correction with a reason (blueprint 12.3).
+        if (rulesChange && c.IsPublished && today >= c.StartDate && string.IsNullOrWhiteSpace(req.ChangeReason))
+            throw AppException.Conflict("competition.rules_locked", "This competition has started; changing its rules needs a reason, which is recorded.");
+        var before = new { c.Metric, c.Mode, c.PointsPerUnit, c.CapPerAgent, c.TieBreak, c.RulesVersion };
         c.CohortId = req.CohortId; c.Name = req.Name.Trim(); c.Description = req.Description?.Trim() ?? ""; c.Metric = req.Metric; c.ActivityCode = req.ActivityCode;
         c.StartDate = req.StartDate; c.EndDate = req.EndDate; c.Prize = req.Prize?.Trim(); c.IsPublished = req.IsPublished;
-        audit.Record(id is null ? "competition.created" : "competition.updated", "competition", c.Id, after: new { c.Name, c.Metric, c.StartDate, c.EndDate });
+        c.Mode = req.Mode; c.GroupIds = req.GroupIds ?? new(); c.PointsPerUnit = req.PointsPerUnit ?? c.PointsPerUnit; c.CapPerAgent = req.CapPerAgent;
+        c.TieBreak = req.TieBreak ?? c.TieBreak; c.Rules = req.Rules?.Trim() ?? c.Rules; c.Period = req.Period ?? c.Period;
+        if (rulesChange) c.RulesVersion++;
+        audit.Record(id is null ? "competition.created" : rulesChange ? "competition.rules_changed" : "competition.updated", "competition", c.Id, req.ChangeReason,
+            before: id is null ? null : before, after: new { c.Name, c.Metric, c.Mode, c.PointsPerUnit, c.CapPerAgent, c.TieBreak, c.RulesVersion, c.StartDate, c.EndDate });
         await db.SaveChangesAsync(ct);
         return ToDto(c, DateOnly.FromDateTime(clock.UtcNow.UtcDateTime));
     }
@@ -169,6 +191,7 @@ public class CompetitionService(IAppDbContext db, ICurrentUser current, IClock c
             enrols = enrols.Where(e => e.CohortId == mine.CohortId);
         }
         if (c.CohortId is { } cid) enrols = enrols.Where(e => e.CohortId == cid);
+        if (c.GroupIds.Count > 0) enrols = enrols.Where(e => db.GroupMembers.Any(m => c.GroupIds.Contains(m.GroupId) && m.UserId == e.UserId));
         var list = await enrols.AsNoTracking().ToListAsync(ct);
         var ids = list.Select(e => e.Id).ToList();
         var userIds = list.Select(e => e.UserId).ToList();
@@ -195,21 +218,129 @@ public class CompetitionService(IAppDbContext db, ICurrentUser current, IClock c
                 }
                 break;
         }
-        var ranked = list.Select(e => (e, v: values.GetValueOrDefault(e.Id))).OrderByDescending(x => x.v).ThenBy(x => people.GetValueOrDefault(x.e.UserId)?.FullName).ToList();
+        // Points = metric × points per unit, capped per agent, then audited corrections. Disqualified agents are listed last with no rank.
+        var corrections = await db.CompetitionCorrections.AsNoTracking().Where(x => x.CompetitionId == c.Id).ToListAsync(ct);
+        var verifiedAt = await db.BusinessEntries.AsNoTracking().Where(b => ids.Contains(b.EnrolmentId) && b.Status == VerificationStatus.Verified && b.VerifiedAt != null
+                && b.Date >= c.StartDate && b.Date <= c.EndDate)
+            .GroupBy(b => b.EnrolmentId).Select(g => new { g.Key, Last = g.Max(b => b.VerifiedAt) }).ToDictionaryAsync(x => x.Key, x => x.Last, ct);
+        var scored = list.Select(e =>
+        {
+            var raw = values.GetValueOrDefault(e.Id);
+            var pts = raw * c.PointsPerUnit;
+            if (c.CapPerAgent is { } cap) pts = Math.Min(pts, cap);
+            var mine = corrections.Where(x => x.AgentId == e.UserId).ToList();
+            pts += mine.Sum(x => x.PointsAdjustment);
+            var dq = mine.Any(x => x.Disqualified);
+            var adj = mine.Count == 0 ? null : string.Join("; ", mine.Select(x => (x.Disqualified ? "disqualified: " : $"{x.PointsAdjustment:+0.##;-0.##} points: ") + x.Reason));
+            return (e, raw, pts: Math.Round(pts, 2), dq, adj);
+        }).ToList();
+        var name = (Guid uid) => people.GetValueOrDefault(uid)?.FullName ?? "";
+        var ordered = scored.Where(x => !x.dq).OrderByDescending(x => x.pts);
+        ordered = c.TieBreak == "verified_then_name"
+            ? ordered.ThenBy(x => verifiedAt.GetValueOrDefault(x.e.Id) ?? DateTimeOffset.MaxValue).ThenBy(x => name(x.e.UserId))
+            : ordered.ThenBy(x => name(x.e.UserId));
+        var ranked = ordered.ToList();
         var rows = new List<LeaderRow>();
         int rank = 0; decimal? last = null;
         for (var i = 0; i < ranked.Count; i++)
         {
-            if (last != ranked[i].v) { rank = i + 1; last = ranked[i].v; }
+            if (last != ranked[i].pts) { rank = i + 1; last = ranked[i].pts; }
             var p = people.GetValueOrDefault(ranked[i].e.UserId);
-            rows.Add(new LeaderRow(rank, ranked[i].e.UserId, p?.FullName ?? "", p?.City, ranked[i].v, ranked[i].e.UserId == me));
+            rows.Add(new LeaderRow(rank, ranked[i].e.UserId, p?.FullName ?? "", p?.City, ranked[i].pts, ranked[i].e.UserId == me, ranked[i].raw, false, asAdmin || ranked[i].e.UserId == me ? ranked[i].adj : null));
         }
-        return new Leaderboard(ToDto(c, DateOnly.FromDateTime(clock.UtcNow.UtcDateTime)), rows.Take(asAdmin ? 500 : 20).ToList(), rows.FirstOrDefault(r => r.Me));
+        foreach (var x in scored.Where(x => x.dq))
+        {
+            var p = people.GetValueOrDefault(x.e.UserId);
+            if (asAdmin || x.e.UserId == me) rows.Add(new LeaderRow(0, x.e.UserId, p?.FullName ?? "", p?.City, 0, x.e.UserId == me, x.raw, true, x.adj));
+        }
+        List<GroupRow>? groupRows = null;
+        if (c.Mode == CompetitionMode.Group)
+        {
+            var groups = await db.AgentGroups.AsNoTracking().Where(g => c.GroupIds.Contains(g.Id)).ToListAsync(ct);
+            var members = await db.GroupMembers.AsNoTracking().Where(m => c.GroupIds.Contains(m.GroupId)).ToListAsync(ct);
+            var byUser = scored.Where(x => !x.dq).ToDictionary(x => x.e.UserId, x => x.pts);
+            // Average per member so a bigger group does not win by size alone.
+            var g2 = groups.Select(g =>
+            {
+                var ms = members.Where(m => m.GroupId == g.Id && byUser.ContainsKey(m.UserId)).Select(m => byUser[m.UserId]).ToList();
+                return (g, n: ms.Count, v: ms.Count == 0 ? 0 : Math.Round(ms.Average(), 2), mine: members.Any(m => m.GroupId == g.Id && m.UserId == me));
+            }).OrderByDescending(x => x.v).ThenBy(x => x.g.Name).ToList();
+            groupRows = new();
+            int gr = 0; decimal? gl = null;
+            for (var i = 0; i < g2.Count; i++)
+            {
+                if (gl != g2[i].v) { gr = i + 1; gl = g2[i].v; }
+                groupRows.Add(new GroupRow(gr, g2[i].g.Id, g2[i].g.Name, g2[i].n, g2[i].v, g2[i].mine));
+            }
+        }
+        var explanation = $"{MetricLabel(c)} × {c.PointsPerUnit:0.##} point{(c.PointsPerUnit == 1 ? "" : "s")}" +
+            (c.CapPerAgent is { } capv ? $", capped at {capv:0.##} per agent" : "") +
+            (c.TieBreak == "verified_then_name" ? ". Ties go to whoever reached the score first (earliest verification)." : ". Ties are shown in name order.") +
+            (c.Mode == CompetitionMode.Group ? " Groups are ranked by the average of their members." : "");
+        return new Leaderboard(ToDto(c, DateOnly.FromDateTime(clock.UtcNow.UtcDateTime)), rows.Take(asAdmin ? 500 : 20).ToList(), rows.FirstOrDefault(r => r.Me), groupRows, explanation);
+    }
+
+    private static string MetricLabel(Competition c) => c.Metric switch
+    {
+        CompetitionMetric.VerifiedPremium => "Verified first-year premium (₹)",
+        CompetitionMetric.VerifiedPolicies => "Verified policies",
+        CompetitionMetric.ReportingStreak => "Reporting streak (days)",
+        CompetitionMetric.DisciplineScore => "Discipline score",
+        _ => $"Reported {c.ActivityCode}",
+    };
+
+    /// <summary>Adds points, removes points or disqualifies one agent, with a reason that is audited and shown on the leaderboard.</summary>
+    public async Task<Leaderboard> CorrectAsync(Guid id, CorrectionRequest req, CancellationToken ct = default)
+    {
+        var me = current.RequireUserId();
+        await access.RequireAgentAsync(me, Permissions.CompetitionsManage, req.AgentId, ct);
+        _ = await db.Competitions.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw AppException.NotFound("Competition");
+        if (string.IsNullOrWhiteSpace(req.Reason) || req.Reason.Trim().Length < 10) throw AppException.Validation("reason.required", "Explain the correction; the agent will see it.");
+        if (req.PointsAdjustment == 0 && !req.Disqualified) throw AppException.Validation("correction.empty", "Nothing to correct.");
+        var corr = new CompetitionCorrection { CompetitionId = id, AgentId = req.AgentId, PointsAdjustment = req.PointsAdjustment, Disqualified = req.Disqualified,
+            Reason = req.Reason.Trim(), By = me, At = clock.UtcNow };
+        db.CompetitionCorrections.Add(corr);
+        audit.Record(req.Disqualified ? "competition.disqualified" : "competition.score_corrected", "competition", id, req.Reason, after: new { req.AgentId, req.PointsAdjustment, req.Disqualified });
+        await db.SaveChangesAsync(ct);
+        return await LeaderboardAsync(id, true, ct);
+    }
+
+    /// <summary>Freezes the current standings. Later corrections never rewrite a published snapshot.</summary>
+    public async Task<SnapshotDto> PublishSnapshotAsync(Guid id, PublishSnapshotRequest req, CancellationToken ct = default)
+    {
+        var me = current.RequireUserId();
+        await access.RequirePermissionAsync(me, Permissions.CompetitionsManage, ct);
+        var board = await LeaderboardAsync(id, true, ct);
+        var label = string.IsNullOrWhiteSpace(req.Label) ? $"Standings {clock.UtcNow:dd MMM yyyy}" : req.Label.Trim();
+        var rows = board.Top.Where(r => !r.Disqualified).Select(r => r with { Me = false, Adjustment = null }).ToList();
+        var snap = new LeaderboardSnapshot { CompetitionId = id, Label = label, PublishedAt = clock.UtcNow, PublishedBy = me, IsFinal = req.IsFinal,
+            RowsJson = System.Text.Json.JsonSerializer.Serialize(rows) };
+        db.LeaderboardSnapshots.Add(snap);
+        audit.Record("competition.snapshot_published", "competition", id, after: new { label, req.IsFinal, rows = rows.Count });
+        if (req.IsFinal)
+            foreach (var w in rows.Where(r => r.Rank == 1))
+                notifications.Notify(w.AgentId, "competition", "You won: " + board.Competition.Name, label, "/more/competitions");
+        await db.SaveChangesAsync(ct);
+        return new SnapshotDto(snap.Id, snap.Label, snap.PublishedAt, snap.IsFinal, rows);
+    }
+
+    public async Task<List<SnapshotDto>> SnapshotsAsync(Guid id, CancellationToken ct = default)
+    {
+        var me = current.RequireUserId();
+        var c = await db.Competitions.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw AppException.NotFound("Competition");
+        if (!await access.HasPermissionAsync(me, Permissions.CompetitionsManage, ct))
+        {
+            var mine = await enrolments.RequireActiveAsync(me, ct);
+            if (!c.IsPublished || (c.CohortId != null && c.CohortId != mine.CohortId)) throw AppException.NotFound("Competition");
+        }
+        var snaps = await db.LeaderboardSnapshots.AsNoTracking().Where(s => s.CompetitionId == id).OrderByDescending(s => s.PublishedAt).ToListAsync(ct);
+        return snaps.Select(s => new SnapshotDto(s.Id, s.Label, s.PublishedAt, s.IsFinal,
+            (System.Text.Json.JsonSerializer.Deserialize<List<LeaderRow>>(s.RowsJson) ?? new()).Select(r => r with { Me = r.AgentId == me }).ToList())).ToList();
     }
 
     private static CompetitionDto ToDto(Competition c, DateOnly today) =>
         new(c.Id, c.CohortId, c.Name, c.Description, c.Metric, c.ActivityCode, c.StartDate, c.EndDate, c.Prize, c.IsPublished,
-            today < c.StartDate ? "upcoming" : today > c.EndDate ? "ended" : "live");
+            today < c.StartDate ? "upcoming" : today > c.EndDate ? "ended" : "live", c.Mode, c.GroupIds, c.PointsPerUnit, c.CapPerAgent, c.TieBreak, c.Rules, c.RulesVersion, c.Period);
 }
 
 // ---------- Accountability ----------
