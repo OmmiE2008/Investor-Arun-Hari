@@ -1,3 +1,4 @@
+using Sureshot.Domain.Engagement;
 using Sureshot.Domain.Governance;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -84,6 +85,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<GroupMessage> GroupMessages => Set<GroupMessage>();
     public DbSet<CompetitionCorrection> CompetitionCorrections => Set<CompetitionCorrection>();
     public DbSet<LeaderboardSnapshot> LeaderboardSnapshots => Set<LeaderboardSnapshot>();
+    public DbSet<NotificationTemplate> NotificationTemplates => Set<NotificationTemplate>();
+    public DbSet<NotificationCampaign> NotificationCampaigns => Set<NotificationCampaign>();
+    public DbSet<NotificationDelivery> NotificationDeliveries => Set<NotificationDelivery>();
+    public DbSet<UserPreference> UserPreferences => Set<UserPreference>();
+    public DbSet<Device> Devices => Set<Device>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -365,6 +371,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<Competition>(e => e.ToTable("competitions", "performance"));
         b.Entity<Notice>(e => { e.ToTable("notices", "performance"); e.HasIndex(x => x.AgentId); });
         ConfigureGovernance(b);
+        ConfigureEngagement(b);
         b.Entity<TaskDefinition>(e =>
         {
             e.ToTable("task_definitions", "daily");
@@ -439,6 +446,32 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasOne<AgentGroup>().WithMany().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Cascade);
         });
         b.Entity<GroupMessage>(e => { e.ToTable("group_messages", "community"); e.HasIndex(x => new { x.GroupId, x.Status, x.CreatedAt }); });
+    }
+
+    private static void ConfigureEngagement(ModelBuilder b)
+    {
+        const string s = "engagement";
+        b.Entity<NotificationTemplate>(e => { e.ToTable("templates", s); e.HasIndex(x => x.Code).IsUnique(); e.Property(x => x.Variants).HasJson(); });
+        b.Entity<NotificationCampaign>(e =>
+        {
+            e.ToTable("campaigns", s);
+            e.HasIndex(x => x.Status);
+            e.Property(x => x.GroupIds).HasJson();
+            e.Property(x => x.Locales).HasJson();
+            e.Property(x => x.Bands).HasJson();
+            e.Property(x => x.AgentIds).HasJson();
+            e.Property(x => x.Channels).HasJson();
+            e.HasOne<NotificationTemplate>().WithMany().HasForeignKey(x => x.TemplateId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<NotificationDelivery>(e =>
+        {
+            e.ToTable("deliveries", s);
+            e.HasIndex(x => new { x.Status, x.NextAttemptAt });
+            e.HasIndex(x => x.CampaignId);
+            e.HasIndex(x => x.UserId);
+        });
+        b.Entity<UserPreference>(e => { e.ToTable("preferences", s); e.HasKey(x => x.UserId); e.Property(x => x.MutedCategories).HasJson(); });
+        b.Entity<Device>(e => { e.ToTable("devices", s); e.HasIndex(x => x.Token).IsUnique(); e.HasIndex(x => x.UserId); });
     }
 
     private static void ConfigureGoals(ModelBuilder b)

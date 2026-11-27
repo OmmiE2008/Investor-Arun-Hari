@@ -1,25 +1,57 @@
+using Microsoft.EntityFrameworkCore;
+using Sureshot.Application.Common;
 using Sureshot.Application.Daily;
+using Sureshot.Application.Engagement;
+using Sureshot.Application.Governance;
+using Sureshot.Application.Programme;
+using Sureshot.Domain.Identity;
 
 namespace Sureshot.Api.Infrastructure;
 
-/// <summary>Runs the report reminder every few minutes. Turn off with Workers:Enabled=false (tests do).</summary>
+/// <summary>
+/// Background jobs, every five minutes: report reminders, due motivation campaigns and the delivery queue.
+/// Once a day (after 01:00 India time): rule-based group refresh and achievement evaluation.
+/// Turn off with Workers:Enabled=false (tests do).
+/// </summary>
 public class ReminderWorker(IServiceScopeFactory scopes, ILogger<ReminderWorker> log) : BackgroundService
 {
+    private DateOnly lastDaily;
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromMinutes(5));
         do
         {
-            try
+            await Step("report reminders", async sp => await sp.GetRequiredService<ReminderJob>().RunAsync(stoppingToken));
+            await Step("motivation campaigns", async sp => await sp.GetRequiredService<CampaignService>().RunDueAsync(stoppingToken));
+            await Step("delivery queue", async sp => await sp.GetRequiredService<DeliveryService>().ProcessQueueAsync(stoppingToken));
+            var ist = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("Asia/Kolkata"));
+            var today = DateOnly.FromDateTime(ist.DateTime);
+            if (today != lastDaily && ist.Hour >= 1)
             {
-                using var scope = scopes.CreateScope();
-                var sent = await scope.ServiceProvider.GetRequiredService<ReminderJob>().RunAsync(stoppingToken);
-                if (sent > 0) log.LogInformation("Sent {Count} report reminders.", sent);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                log.LogWarning(ex, "Reminder run failed; will retry.");
+                lastDaily = today;
+                await Step("group refresh", async sp => await sp.GetRequiredService<GroupService>().RefreshAllAsync(stoppingToken));
+                await Step("achievements", async sp =>
+                {
+                    var db = sp.GetRequiredService<IAppDbContext>();
+                    var owner = await db.UserRoles.Where(r => r.Role!.Code == SystemRoles.SuperAdmin).OrderBy(r => r.GrantedAt).Select(r => (Guid?)r.UserId).FirstOrDefaultAsync(stoppingToken);
+                    return owner is { } id ? await sp.GetRequiredService<AchievementService>().EvaluateAllAsync(id, stoppingToken) : 0;
+                });
             }
         } while (await timer.WaitForNextTickAsync(stoppingToken));
+    }
+
+    private async Task Step(string name, Func<IServiceProvider, Task<int>> job)
+    {
+        try
+        {
+            using var scope = scopes.CreateScope();
+            var n = await job(scope.ServiceProvider);
+            if (n > 0) log.LogInformation("{Job}: {Count} processed.", name, n);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            log.LogWarning(ex, "{Job} failed; will retry on the next run.", name);
+        }
     }
 }

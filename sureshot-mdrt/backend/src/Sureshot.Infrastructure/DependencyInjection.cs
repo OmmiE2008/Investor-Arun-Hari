@@ -1,3 +1,5 @@
+using Sureshot.Application.Engagement;
+using Sureshot.Infrastructure.Messaging;
 using Sureshot.Application.Governance;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
@@ -75,6 +77,14 @@ public static class DependencyInjection
         services.AddScoped<CaseService>();
         services.AddScoped<RewardService>();
         services.AddScoped<AchievementService>();
+        services.AddOptions<ChannelOptions>().Bind(config.GetSection(ChannelOptions.Section));
+        services.AddHttpClient("channels", c => c.Timeout = TimeSpan.FromSeconds(20));
+        services.AddSingleton<IChannelSender, FcmSender>();
+        services.AddSingleton<IChannelSender, WhatsAppSender>();
+        services.AddSingleton<IChannelSender, SmtpEmailSender>();
+        services.AddScoped<DeliveryService>();
+        services.AddScoped<CampaignService>();
+        services.AddScoped<PreferenceService>();
         services.AddScoped<Seeder>();
         return services;
     }

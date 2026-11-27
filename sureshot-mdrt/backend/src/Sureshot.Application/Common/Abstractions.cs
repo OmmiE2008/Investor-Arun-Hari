@@ -1,3 +1,4 @@
+using Sureshot.Domain.Engagement;
 using Sureshot.Domain.Governance;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -82,6 +83,11 @@ public interface IAppDbContext
     DbSet<GroupMessage> GroupMessages { get; }
     DbSet<CompetitionCorrection> CompetitionCorrections { get; }
     DbSet<LeaderboardSnapshot> LeaderboardSnapshots { get; }
+    DbSet<NotificationTemplate> NotificationTemplates { get; }
+    DbSet<NotificationCampaign> NotificationCampaigns { get; }
+    DbSet<NotificationDelivery> NotificationDeliveries { get; }
+    DbSet<UserPreference> UserPreferences { get; }
+    DbSet<Device> Devices { get; }
 
     DatabaseFacade Database { get; }
     Task<int> SaveChangesAsync(CancellationToken ct = default);

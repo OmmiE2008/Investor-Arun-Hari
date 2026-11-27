@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using Sureshot.Application.Engagement;
 using Sureshot.Infrastructure.Persistence;
 using Sureshot.Infrastructure.Security;
 
@@ -40,7 +41,11 @@ public class TestApp : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Bootstrap:SuperAdminEmail", OwnerEmail);
         builder.UseSetting("Bootstrap:SuperAdminPassword", OwnerTempPassword);
         builder.UseSetting("Bootstrap:SuperAdminName", "Test Owner");
+        builder.ConfigureServices(s => s.AddSingleton<IChannelSender>(Push));
     }
+
+    /// <summary>A push provider that records what it was asked to send. The token "bad-token" is reported invalid.</summary>
+    public FakePushSender Push { get; } = new();
 
     public Task InitializeAsync()
     {
@@ -260,3 +265,16 @@ public class Session(HttpClient client)
 
 [CollectionDefinition("api")]
 public class ApiCollection : ICollectionFixture<TestApp>;
+
+public class FakePushSender : IChannelSender
+{
+    public System.Collections.Concurrent.ConcurrentBag<ChannelMessage> Sent { get; } = new();
+    public string Channel => "push";
+    public bool IsConfigured => true;
+    public Task<ChannelResult> SendAsync(ChannelMessage message, CancellationToken ct)
+    {
+        if (message.Address == "bad-token") return Task.FromResult(new ChannelResult(false, null, "UNREGISTERED", true));
+        Sent.Add(message);
+        return Task.FromResult(new ChannelResult(true, "msg-" + Sent.Count, null));
+    }
+}
