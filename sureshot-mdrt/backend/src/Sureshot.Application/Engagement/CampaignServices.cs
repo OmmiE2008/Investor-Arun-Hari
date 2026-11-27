@@ -370,7 +370,7 @@ public class DeliveryService(IAppDbContext db, ICurrentUser current, IClock cloc
         var date = DateOnly.FromDateTime(local.DateTime);
         if (from > to && t >= from) date = date.AddDays(1);
         var endLocal = date.ToDateTime(to);
-        return new DateTimeOffset(endLocal, tz.GetUtcOffset(endLocal));
+        return new DateTimeOffset(endLocal, tz.GetUtcOffset(endLocal)).ToUniversalTime();
     }
 
     /// <summary>Sends due deliveries. Failures retry with growing gaps; invalid device tokens are retired.</summary>

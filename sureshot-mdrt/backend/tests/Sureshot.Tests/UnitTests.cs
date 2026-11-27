@@ -70,3 +70,19 @@ public class CohortTests
         Assert.Null(new Cohort().EndDate);
     }
 }
+
+public class TimeZoneStorageTests
+{
+    [Fact]
+    public void Times_built_from_local_clocks_are_utc_so_postgres_can_store_them()
+    {
+        // 23:00 IST is inside the default quiet hours; the release time must come back in UTC.
+        var now = new DateTimeOffset(2027, 1, 12, 17, 30, 0, TimeSpan.Zero);
+        var until = Sureshot.Application.Engagement.DeliveryService.QuietUntil(new Sureshot.Domain.Engagement.UserPreference(), "Asia/Kolkata", now);
+        Assert.NotNull(until);
+        Assert.Equal(TimeSpan.Zero, until!.Value.Offset);
+        Assert.Equal(new DateTimeOffset(2027, 1, 13, 1, 30, 0, TimeSpan.Zero), until);
+        var cohort = new Cohort { TimeZone = "Asia/Kolkata", Day1Date = new DateOnly(2027, 1, 6) };
+        Assert.Equal(TimeSpan.Zero, Sureshot.Application.Daily.DailyService.Deadline(cohort, new DateOnly(2027, 1, 12)).Offset);
+    }
+}

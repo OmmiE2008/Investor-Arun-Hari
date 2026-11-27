@@ -84,6 +84,7 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins(origins).All
 
 var app = builder.Build();
 app.UseForwardedHeaders();
+app.UseCorrelationId();
 
 app.UseExceptionHandler(e => e.Run(async ctx =>
 {
@@ -106,9 +107,9 @@ app.UseExceptionHandler(e => e.Run(async ctx =>
         await ctx.Response.WriteAsJsonAsync(new { status = 409, code = "conflict.duplicate", message = "This change conflicts with an existing record." });
         return;
     }
-    ctx.RequestServices.GetRequiredService<ILogger<Program>>().LogError(ex, "Unhandled error");
+    ctx.RequestServices.GetRequiredService<ILogger<Program>>().LogError(ex, "Unhandled error {RequestId}", ctx.TraceIdentifier);
     ctx.Response.StatusCode = 500;
-    await ctx.Response.WriteAsJsonAsync(new { status = 500, code = "server.error", message = "Something went wrong. Please try again." });
+    await ctx.Response.WriteAsJsonAsync(new { status = 500, code = "server.error", message = "Something went wrong. Please try again.", requestId = ctx.TraceIdentifier });
 }));
 
 app.UseCors();

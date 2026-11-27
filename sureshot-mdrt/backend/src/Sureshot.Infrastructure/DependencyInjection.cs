@@ -64,6 +64,7 @@ public static class DependencyInjection
         services.AddScoped<NotificationService>();
         services.AddScoped<DailyService>();
         services.AddScoped<ReminderJob>();
+        services.AddScoped<Sureshot.Application.Engagement.LifecycleNotificationJob>();
         services.AddScoped<AcademyService>();
         services.AddScoped<MentorService>();
         services.AddScoped<CommunityService>();

@@ -12,7 +12,7 @@ using Sureshot.Domain.Identity;
 namespace Sureshot.Api.Infrastructure;
 
 /// <summary>
-/// Background jobs, every five minutes: report reminders, due motivation campaigns, webinar reminders, query SLA escalation,
+/// Background jobs, every five minutes: report reminders, lifecycle notifications (welcome, assessment, goals, task due, missed report, competition launch), due motivation campaigns, webinar reminders, query SLA escalation,
 /// content publication and expiry, and the delivery queue.
 /// Once a day (after 01:00 India time): early-warning alerts, rule-based group refresh and achievement evaluation.
 /// Turn off with Workers:Enabled=false (tests do).
@@ -27,6 +27,7 @@ public class ReminderWorker(IServiceScopeFactory scopes, ILogger<ReminderWorker>
         do
         {
             await Step("report reminders", async sp => await sp.GetRequiredService<ReminderJob>().RunAsync(stoppingToken));
+            await Step("lifecycle notifications", async sp => await sp.GetRequiredService<LifecycleNotificationJob>().RunAsync(stoppingToken));
             await Step("motivation campaigns", async sp => await sp.GetRequiredService<CampaignService>().RunDueAsync(stoppingToken));
             await Step("webinar reminders", async sp => await sp.GetRequiredService<WebinarService>().SendRemindersAsync(stoppingToken));
             await Step("query escalation", async sp => await sp.GetRequiredService<MentorService>().EscalateAsync(stoppingToken));

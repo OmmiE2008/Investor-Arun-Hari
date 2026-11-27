@@ -55,14 +55,14 @@ public class DailyService(IAppDbContext db, ICurrentUser current, IClock clock, 
     {
         var tz = TimeZoneInfo.FindSystemTimeZoneById(c.TimeZone);
         var local = date.ToDateTime(c.DailyReportCutoff);
-        return new DateTimeOffset(local, tz.GetUtcOffset(local)).AddMinutes(c.ReportGraceMinutes);
+        return new DateTimeOffset(local, tz.GetUtcOffset(local)).AddMinutes(c.ReportGraceMinutes).ToUniversalTime();
     }
 
     public static DateTimeOffset Cutoff(Cohort c, DateOnly date)
     {
         var tz = TimeZoneInfo.FindSystemTimeZoneById(c.TimeZone);
         var local = date.ToDateTime(c.DailyReportCutoff);
-        return new DateTimeOffset(local, tz.GetUtcOffset(local));
+        return new DateTimeOffset(local, tz.GetUtcOffset(local)).ToUniversalTime();
     }
 
     // ---------- Agent ----------
@@ -252,6 +252,13 @@ public class DailyService(IAppDbContext db, ICurrentUser current, IClock clock, 
         if (now > Deadline(c, req.Date)) throw AppException.Conflict("report.closed", "Reporting for that day has closed. Ask for a correction instead.");
         var tasks = (await TasksForCohortAsync(c.Id, ct)).ToDictionary(t => t.Id);
         var activity = new Dictionary<string, decimal>();
+        // Evidence files must be the agent's own uploads for "evidence", so nobody can attach (and expose) someone else's file.
+        var evidenceIds = (req.Tasks ?? new()).Where(i => i.EvidenceFileId is not null).Select(i => i.EvidenceFileId!.Value).Distinct().ToList();
+        if (evidenceIds.Count > 0)
+        {
+            var owned = await db.StoredFiles.CountAsync(f => evidenceIds.Contains(f.Id) && f.OwnerId == me && f.Purpose == "evidence" && f.DeletedAt == null, ct);
+            if (owned != evidenceIds.Count) throw AppException.Validation("file.attachment", "Attach files you uploaded for this purpose.");
+        }
         foreach (var input in req.Tasks ?? new())
         {
             if (!tasks.TryGetValue(input.TaskId, out var t) || !t.AppliesOn(req.Date)) throw AppException.Validation("task.unknown", "That task does not apply on this day.");

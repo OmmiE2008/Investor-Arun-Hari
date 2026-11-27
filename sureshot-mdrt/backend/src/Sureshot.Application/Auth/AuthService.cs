@@ -93,6 +93,7 @@ public class AuthService(
 
         user.LastLoginAt = now;
         await LogAsync(user.Id, req.Identifier, true, "ok", ct);
+        await AlertNewDeviceAsync(user, req.DeviceName, ct);
         return await IssueSessionAsync(user, mfaVerified: false, familyId: null, req.DeviceName, ct);
     }
 
@@ -111,6 +112,7 @@ public class AuthService(
         user.FailedLoginCount = 0;
         user.LastLoginAt = now;
         await LogAsync(user.Id, user.LoginId ?? user.Email ?? "", true, "ok_mfa", ct);
+        await AlertNewDeviceAsync(user, deviceName, ct);
         return await IssueSessionAsync(user, mfaVerified: true, familyId: null, deviceName, ct);
     }
 
@@ -290,6 +292,26 @@ public class AuthService(
     {
         var rows = await db.RefreshTokens.Where(t => t.FamilyId == familyId && t.RevokedAt == null).ToListAsync(ct);
         foreach (var r in rows) { r.RevokedAt = clock.UtcNow; r.RevokedReason = reason; }
+    }
+
+    /// <summary>
+    /// Tells the user when their account signs in from a device it has not used before (not on the very first sign-in),
+    /// with the time and network address, so an unexpected sign-in can be reported and the session ended from Devices.
+    /// </summary>
+    private async Task AlertNewDeviceAsync(User user, string? deviceName, CancellationToken ct)
+    {
+        var name = string.IsNullOrWhiteSpace(deviceName) ? "Unknown device" : deviceName.Length > 100 ? deviceName[..100] : deviceName;
+        if (!await db.RefreshTokens.AnyAsync(t => t.UserId == user.Id, ct)) return;
+        if (await db.RefreshTokens.AnyAsync(t => t.UserId == user.Id && (t.DeviceName ?? "Unknown device") == name, ct)) return;
+        var at = clock.UtcNow;
+        db.Notifications.Add(new Sureshot.Domain.Daily.Notification
+        {
+            UserId = user.Id, Kind = "security", Title = "New sign-in to your account",
+            Body = $"Signed in on {name} at {at:yyyy-MM-dd HH:mm} UTC{(current.IpAddress is { } ip ? $" from {ip}" : "")}. If this wasn't you, sign that device out in Devices and change your password.",
+            Link = "/more/devices", CreatedAt = at,
+        });
+        audit.Record("auth.new_device", "user", user.Id, after: new { device = name }, actorOverride: user.Id);
+        await db.SaveChangesAsync(ct);
     }
 
     private async Task LogAsync(Guid? userId, string identifier, bool ok, string reason, CancellationToken ct)
