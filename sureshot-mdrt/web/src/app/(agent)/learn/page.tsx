@@ -5,12 +5,14 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { IconSeg } from "@/components/icons";
 import { ErrorBox } from "@/components/ui";
-import { Skeleton, useAgent, useLoad } from "@/components/agent/shell";
+import { fmtDate, Skeleton, useAgent, useLoad } from "@/components/agent/shell";
 import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 
 type Course = { id: string; title: string; description: string; lessons: number; completed: number; recommended: boolean };
-type Content = { id: string; title: string; kind: string; url?: string; body: string; tags: string[] };
+type Content = { id: string; title: string; kind: string; url?: string; body: string; tags: string[]; category: string; version: number; locale: string; owner?: string;
+  sourceReference?: string; fileId?: string; expiresAt?: string; updatedAt: string };
+const CONTENT_CATS = ["whatsapp_status", "poster", "reel", "short_video", "pdf", "product_explainer", "sales_script", "objection_script", "case_study", "training_document", "motivational"];
 type CoachAnswer = { found: boolean; answer: string; sources: { kind: string; id: string; title: string }[]; suggestions: string[] };
 
 export default function LearnPage() { return <Suspense><Learn /></Suspense>; }
@@ -119,24 +121,54 @@ function Courses() {
 }
 
 function Library() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const { toast } = useAgent();
   const [search, setSearch] = useState("");
-  const { data, reload } = useLoad<Content[]>(`/v1/library?search=${encodeURIComponent(search)}`);
+  const [cat, setCat] = useState("");
+  const [mine, setMine] = useState(false);
+  const q = new URLSearchParams({ search });
+  if (cat) q.set("category", cat);
+  if (mine) q.set("locale", locale);
+  const { data, reload } = useLoad<Content[]>(`/v1/library?${q}`);
   const [open, setOpen] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  async function use(c: Content, kind: "download" | "share") {
+    setError(null);
+    try {
+      const r = await api<{ file?: { url: string } }>(`/v1/library/${c.id}/use`, { method: "POST", json: { kind } });
+      const fileUrl = r.file?.url ? (r.file.url.startsWith("/v1/") ? `/api/proxy${r.file.url}` : r.file.url) : null;
+      if (kind === "download") { if (fileUrl) window.open(fileUrl, "_blank", "noopener,noreferrer"); else if (c.url) window.open(c.url, "_blank", "noopener,noreferrer"); }
+      else {
+        const text = `${c.title}${c.url ? `\n${c.url}` : ""}`;
+        if (navigator.share) await navigator.share({ title: c.title, text, url: c.url ?? fileUrl ?? undefined }).catch(() => undefined);
+        else { await navigator.clipboard?.writeText(text).catch(() => undefined); toast(t("lib.copied")); }
+      }
+    } catch (e) { setError(e); }
+  }
   return (
     <>
       <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => e.key === "Enter" && reload()} placeholder={t("learn.search")} />
+      <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+        <select aria-label={t("lib.category")} value={cat} onChange={(e) => setCat(e.target.value)} style={{ flex: 1 }}><option value="">{t("lib.all")}</option>{CONTENT_CATS.map((c) => <option key={c} value={c}>{t(`ccat.${c}`)}</option>)}</select>
+        <label className="row" style={{ gap: 4, fontSize: "0.85rem" }}><input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} />{t("comm.my_language_only")}</label>
+      </div>
+      <ErrorBox error={error} />
+      {data && data.length === 0 && <div className="empty">{t("lib.none")}</div>}
       <div className="list">
         {(data ?? []).map((c) => (
           <div key={c.id} style={{ flexDirection: "column", alignItems: "stretch" }}>
             <button className="secondary" style={{ border: "none", justifyContent: "space-between", padding: 0, background: "none" }} onClick={() => setOpen(open === c.id ? null : c.id)}>
-              <span style={{ textAlign: "left" }}>{c.title}<br /><span className="sub">{c.kind} {c.tags.map((g) => `#${g}`).join(" ")}</span></span>
+              <span style={{ textAlign: "left" }}>{c.title}<br /><span className="sub">{t(`ccat.${c.category}`)} · v{c.version} · {c.locale.toUpperCase()}{c.expiresAt ? ` · ${t("lib.expires", { date: fmtDate(c.expiresAt, locale) })}` : ""}</span></span>
               <span aria-hidden>{open === c.id ? "−" : "+"}</span>
             </button>
             {open === c.id && (
               <div className="stack" style={{ gap: 8, marginTop: 8 }}>
                 {c.body && <div className="lesson-body">{c.body}</div>}
-                {c.url && <a className="button secondary" href={c.url} target="_blank" rel="noopener noreferrer">{t("learn.open")} ↗</a>}
+                {(c.owner || c.sourceReference) && <div className="muted" style={{ fontSize: "0.78rem" }}>{c.owner ? t("lib.owner", { name: c.owner }) : ""}{c.sourceReference ? ` · ${t("lib.source", { ref: c.sourceReference })}` : ""} · {t("lib.updated", { date: fmtDate(c.updatedAt, locale) })}</div>}
+                <div className="row">
+                  {(c.fileId || c.url) && <button className="secondary" onClick={() => use(c, "download")}>⬇ {c.fileId ? t("lib.download") : t("learn.open")}</button>}
+                  <button className="secondary" onClick={() => use(c, "share")}>↗ {t("lib.share")}</button>
+                </div>
               </div>
             )}
           </div>

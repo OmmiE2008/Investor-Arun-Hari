@@ -114,3 +114,19 @@ export type Me = {
 };
 
 export const getMe = () => api<Me>("/v1/me");
+
+export type UploadedFile = { id: string; fileName: string; contentType: string; size: number; purpose: string; createdAt: string };
+
+/** Uploads one file to private storage. Purpose decides who may read it later (query, post, evidence...). */
+export function uploadFile(file: File, purpose: string) {
+  const form = new FormData();
+  form.append("file", file);
+  return api<UploadedFile>(`/v1/files?purpose=${encodeURIComponent(purpose)}`, { method: "POST", body: form });
+}
+
+/** Opens a private file through a ten-minute signed link. */
+export async function openFile(id: string) {
+  const link = await api<{ url: string }>(`/v1/files/${id}/link`);
+  const url = link.url.startsWith("/v1/") ? `/api/proxy${link.url}` : link.url;
+  window.open(url, "_blank", "noopener,noreferrer");
+}

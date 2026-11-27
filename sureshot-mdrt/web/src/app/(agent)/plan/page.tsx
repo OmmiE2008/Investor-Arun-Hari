@@ -164,7 +164,31 @@ function LockedGoals({ data, name, onReset, showReset, closeReset }: { data: Goa
       )}
       {data.pendingReset ? <div className="alert info">{t("goals.pending")}</div> : <button className="secondary" onClick={onReset}>{t("goals.request_change")}</button>}
       {showReset && <ResetSheet data={data} name={name} onClose={closeReset} />}
+      <GoalHistory data={data} name={name} />
+      <div className="muted" style={{ fontSize: "0.78rem" }}>{t("goals.not_mdrt")}</div>
     </div>
+  );
+}
+
+/** Every locked version, oldest first. Earlier versions never change; a reset adds a new one. */
+function GoalHistory({ data, name }: { data: Goals; name: (m: Metric) => string }) {
+  const { t, locale } = useI18n();
+  const [open, setOpen] = useState(false);
+  const { data: versions } = useLoad<{ id: string; version: number; lockedAt: string; values: Record<string, number>; viaReset: boolean }[]>(open ? "/v1/goals/history" : null);
+  return (
+    <details onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
+      <summary style={{ fontWeight: 600 }}>{t("goals.history")}</summary>
+      {!versions ? <Skeleton h={50} /> : (
+        <div className="stack" style={{ gap: 8, marginTop: 8 }}>
+          {versions.map((v) => (
+            <section key={v.id} className="card stack" style={{ gap: 4 }}>
+              <div className="row"><strong>v{v.version}</strong><span className="muted" style={{ fontSize: "0.8rem" }}>{fmtDate(v.lockedAt, locale, { day: "numeric", month: "short", year: "numeric" })}</span><span className="spacer" />{v.viaReset && <span className="chip">{t("goals.via_reset")}</span>}</div>
+              <div className="sub">{data.metrics.filter((m) => v.values[m.code] !== undefined).map((m) => `${name(m)}: ${m.unit === "₹" ? inr(v.values[m.code]) : v.values[m.code].toLocaleString("en-IN")}`).join(" · ")}</div>
+            </section>
+          ))}
+        </div>
+      )}
+    </details>
   );
 }
 

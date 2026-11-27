@@ -3,16 +3,20 @@
 import { useState } from "react";
 import { ErrorBox } from "@/components/ui";
 import { fmtDate, Sheet, Skeleton, useAgent, useLoad } from "@/components/agent/shell";
-import { api } from "@/lib/api";
+import { api, UploadedFile } from "@/lib/api";
+import Link from "next/link";
+import { Attach, FileLinks } from "@/components/agent/attach";
 import { useI18n } from "@/lib/i18n";
 import { IconSeg } from "@/components/icons";
 
 const ICONS: Record<string, string> = {"questions": "chat", "community": "users", "calls": "video", "goals": "plan", "business": "briefcase", "profile": "compass", "coach": "sparkle", "courses": "book", "library": "library"};
 
-type Query = { id: string; subject: string; category: string; status: "Open" | "Assigned" | "InProgress" | "Answered" | "Resolved" | "Closed"; ticket?: string; rating?: number; updatedAt: string; messages: { id: string; authorName: string; fromAgent: boolean; body: string; at: string }[] };
+type Query = { id: string; subject: string; category: string; status: "Open" | "Assigned" | "InProgress" | "Answered" | "Resolved" | "Closed"; ticket?: string; rating?: number; updatedAt: string;
+  priority: "Low" | "Normal" | "High" | "Urgent"; assignedName?: string; escalationLevel: number; overdue: boolean; firstResponseDueAt?: string; resolvedAt?: string;
+  messages: { id: string; authorName: string; fromAgent: boolean; body: string; at: string; fileIds: string[] }[] };
+const PRIORITIES = ["Low", "Normal", "High", "Urgent"] as const;
 const QCATS = ["product_knowledge", "sales_objection", "prospecting", "customer_handling", "case_study", "underwriting", "policy_servicing", "claims", "motivation", "business_planning", "other"];
-type Post = { id: string; authorName: string; city?: string; kind: "Win" | "Tip" | "Question" | "SuccessStory" | "CustomerExperience" | "SalesLearning" | "ObjectionHandling" | "Motivation" | "Milestone" | "CaseStudy"; body: string; status: "Pending" | "Approved" | "Rejected"; createdAt: string; cheers: number; cheeredByMe: boolean; mine: boolean; moderationNote?: string };
-type Slot = { id: string; mentorName: string; startsAt: string; minutes: number; booked: boolean; mine: boolean; joinUrl?: string };
+type Slot = { id: string; mentorName: string; startsAt: string; minutes: number; booked: boolean; mine: boolean; joinUrl?: string; topic?: string };
 
 export default function MentorPage() {
   const { t } = useI18n();
@@ -37,16 +41,24 @@ function Questions() {
   const { data, reload } = useLoad<Query[]>("/v1/mentor/queries");
   const [asking, setAsking] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
+  const [closedTab, setClosedTab] = useState(false);
   if (!data) return <Skeleton h={70} n={2} />;
   const current = data.find((q) => q.id === open);
+  const isClosed = (q: Query) => q.status === "Closed" || q.status === "Resolved";
+  const shown = data.filter((q) => isClosed(q) === closedTab);
   return (
     <div className="stack">
       <button style={{ minHeight: 50 }} onClick={() => setAsking(true)}>+ {t("mentor.ask")}</button>
-      {data.length === 0 && <div className="empty">{t("mentor.none")}</div>}
+      <div className="seg" role="tablist">
+        <button role="tab" aria-selected={!closedTab} className={!closedTab ? "on" : ""} onClick={() => setClosedTab(false)}>{t("mentor.open_tab")} ({data.filter((q) => !isClosed(q)).length})</button>
+        <button role="tab" aria-selected={closedTab} className={closedTab ? "on" : ""} onClick={() => setClosedTab(true)}>{t("mentor.closed_tab")} ({data.filter(isClosed).length})</button>
+      </div>
+      {shown.length === 0 && <div className="empty">{t("mentor.none")}</div>}
       <div className="list">
-        {data.map((q) => (
+        {shown.map((q) => (
           <button key={q.id} className="secondary" style={{ border: "none", borderRadius: 0, justifyContent: "flex-start", textAlign: "left" }} onClick={() => setOpen(q.id)}>
-            <div className="grow"><div style={{ fontWeight: 700 }}>{q.subject}</div><div className="sub">{fmtDate(q.updatedAt, locale)} · {q.messages.length}</div></div>
+            <div className="grow"><div style={{ fontWeight: 700 }}>{q.subject}</div><div className="sub">{q.ticket} · {t(`qcat.${q.category}`)} · {fmtDate(q.updatedAt, locale)}{q.assignedName ? ` · ${q.assignedName}` : ""}</div></div>
+            {q.priority !== "Normal" && <span className={`chip ${q.priority === "Urgent" || q.priority === "High" ? "red" : ""}`}>{t(`prio.${q.priority}`)}</span>}
             <span className={`chip ${q.status === "Answered" || q.status === "Resolved" ? "green" : q.status === "Closed" ? "" : "amber"}`}>{t(`qs.${q.status}`)}</span>
           </button>
         ))}
@@ -59,29 +71,53 @@ function Questions() {
 
 function AskSheet({ onClose, onSent }: { onClose: () => void; onSent: () => void }) {
   const { t } = useI18n();
-  const [f, setF] = useState({ category: "product_knowledge", subject: "", body: "" });
+  const [f, setF] = useState({ category: "product_knowledge", subject: "", body: "", priority: "Normal" as (typeof PRIORITIES)[number] });
+  const [files, setFiles] = useState<UploadedFile[]>([]);
   const [error, setError] = useState<unknown>(null);
   return (
     <Sheet title={t("mentor.ask")} onClose={onClose}>
       <div className="row">{QCATS.map((c) => <button key={c} className={`small ${f.category === c ? "" : "secondary"}`} onClick={() => setF({ ...f, category: c })}>{t(`qcat.${c}`)}</button>)}</div>
       <label>{t("mentor.subject")}<input value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value })} /></label>
       <label>{t("mentor.question")}<textarea rows={4} value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} /></label>
+      <label>{t("mentor.priority")}
+        <select value={f.priority} onChange={(e) => setF({ ...f, priority: e.target.value as (typeof PRIORITIES)[number] })}>{PRIORITIES.map((p) => <option key={p} value={p}>{t(`prio.${p}`)}</option>)}</select>
+      </label>
+      <div className="muted" style={{ fontSize: "0.78rem" }}>{t("mentor.sla_note")}</div>
+      <Attach purpose="query" files={files} onChange={setFiles} />
       <ErrorBox error={error} />
-      <button onClick={async () => { try { await api("/v1/mentor/queries", { method: "POST", json: f }); onSent(); } catch (e) { setError(e); } }}>{t("mentor.send")}</button>
+      <button onClick={async () => { try { await api("/v1/mentor/queries", { method: "POST", json: { ...f, fileIds: files.map((x) => x.id) } }); onSent(); } catch (e) { setError(e); } }}>{t("mentor.send")}</button>
     </Sheet>
   );
 }
 
 function ThreadSheet({ q, onClose, onChanged }: { q: Query; onClose: () => void; onChanged: () => void }) {
   const { t } = useI18n();
+  const { locale } = useI18n();
   const [body, setBody] = useState("");
+  const [files, setFiles] = useState<UploadedFile[]>([]);
+  const [confirmClose, setConfirmClose] = useState(false);
+  const closed = q.status === "Closed";
   return (
     <Sheet title={q.subject} onClose={onClose}>
-      <div className="stack" style={{ gap: 8 }}>
-        {q.messages.map((m) => <div key={m.id} className={`bubble ${m.fromAgent ? "me" : ""}`}><div className="muted" style={{ fontSize: "0.75rem" }}>{m.authorName}</div>{m.body}</div>)}
+      <div className="muted" style={{ fontSize: "0.8rem" }}>
+        {q.ticket} · {t(`qcat.${q.category}`)} · {t(`prio.${q.priority}`)} · {t(`qs.${q.status}`)}
+        {q.assignedName && <> · {t("mentor.assigned_to", { name: q.assignedName })}</>}
+        {q.escalationLevel > 0 && <> · <span className="chip red">{t("mentor.escalated")}</span></>}
+        {q.firstResponseDueAt && !q.messages.some((m) => !m.fromAgent) && <> · {t("mentor.reply_by", { date: fmtDate(q.firstResponseDueAt, locale, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) })}</>}
       </div>
-      <textarea rows={3} value={body} onChange={(e) => setBody(e.target.value)} placeholder={t("mentor.reply")} />
-      <button disabled={!body.trim()} onClick={async () => { await api(`/v1/mentor/queries/${q.id}/reply`, { method: "POST", json: { body } }); setBody(""); onChanged(); }}>{t("mentor.send")}</button>
+      <div className="stack" style={{ gap: 8 }}>
+        {q.messages.map((m) => <div key={m.id} className={`bubble ${m.fromAgent ? "me" : ""}`}><div className="muted" style={{ fontSize: "0.75rem" }}>{m.authorName} · {fmtDate(m.at, locale, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</div>{m.body}<FileLinks ids={m.fileIds} /></div>)}
+      </div>
+      {!closed && <>
+        <textarea rows={3} value={body} onChange={(e) => setBody(e.target.value)} placeholder={t("mentor.reply")} />
+        <Attach purpose="query" files={files} onChange={setFiles} />
+        <button disabled={!body.trim()} onClick={async () => { await api(`/v1/mentor/queries/${q.id}/reply`, { method: "POST", json: { body, fileIds: files.map((x) => x.id) } }); setBody(""); setFiles([]); onChanged(); }}>{t("mentor.send")}</button>
+        {!confirmClose
+          ? <button className="secondary small" style={{ alignSelf: "flex-start" }} onClick={() => setConfirmClose(true)}>{t("mentor.close_query")}</button>
+          : <div className="row" style={{ gap: 6, flexWrap: "wrap" }}><span className="muted" style={{ fontSize: "0.85rem" }}>{t("mentor.close_confirm")}</span>
+              <button className="small" onClick={async () => { await api(`/v1/mentor/queries/${q.id}/reply`, { method: "POST", json: { body: t("mentor.closed_by_agent"), close: true } }); setConfirmClose(false); onChanged(); }}>{t("mentor.close_yes")}</button>
+              <button className="secondary small" onClick={() => setConfirmClose(false)}>{t("common.cancel")}</button></div>}
+      </>}
       {(q.status === "Resolved" || q.status === "Answered") && !q.rating && (
         <div className="row" style={{ gap: 4, flexWrap: "wrap" }}>
           <span className="muted" style={{ fontSize: "0.85rem" }}>{t("mentor.resolved_confirm")}</span>
@@ -93,38 +129,11 @@ function ThreadSheet({ q, onClose, onChanged }: { q: Query; onClose: () => void;
 }
 
 function Community() {
-  const { t, locale } = useI18n();
-  const { toast } = useAgent();
-  const { data, reload, setData } = useLoad<Post[]>("/v1/community/posts");
-  const [kind, setKind] = useState<Post["kind"]>("SuccessStory");
-  const [body, setBody] = useState("");
-  const [error, setError] = useState<unknown>(null);
-  async function post() {
-    try { await api("/v1/community/posts", { method: "POST", json: { kind, body } }); setBody(""); setError(null); toast(t("comm.pending")); reload(); } catch (e) { setError(e); }
-  }
-  async function cheer(p: Post) {
-    const r = await api<{ cheers: number }>(`/v1/community/posts/${p.id}/cheer`, { method: "POST" });
-    setData((data ?? []).map((x) => (x.id === p.id ? { ...x, cheers: r.cheers, cheeredByMe: !x.cheeredByMe } : x)));
-  }
+  const { t } = useI18n();
   return (
     <div className="stack">
-      <section className="card stack" style={{ gap: 8 }}>
-        <div className="row">{(["SuccessStory", "SalesLearning", "ObjectionHandling", "CustomerExperience", "CaseStudy", "Milestone", "Motivation", "Question"] as const).map((k) => <button key={k} className={`small ${kind === k ? "" : "secondary"}`} onClick={() => setKind(k)}>{t(`kind.${k}`)}</button>)}</div>
-        <textarea rows={3} value={body} onChange={(e) => setBody(e.target.value)} placeholder={t("comm.share")} />
-        <div className="muted" style={{ fontSize: "0.78rem" }}>{t("comm.review_note")}</div>
-        <ErrorBox error={error} />
-        <button disabled={body.trim().length < 3} onClick={post}>{t("comm.post")}</button>
-      </section>
-      {data && data.length === 0 && <div className="empty">{t("comm.empty")}</div>}
-      {(data ?? []).map((p) => (
-        <article key={p.id} className="card stack" style={{ gap: 6 }}>
-          <div className="row"><strong>{p.authorName}</strong><span className="muted" style={{ fontSize: "0.8rem" }}>{p.city} · {fmtDate(p.createdAt, locale)}</span><span className="spacer" /><span className="chip">{t(`kind.${p.kind}`)}</span></div>
-          <div style={{ whiteSpace: "pre-wrap" }}>{p.body}</div>
-          {p.status === "Pending" && <span className="chip amber" style={{ alignSelf: "flex-start" }}>{t("comm.pending")}</span>}
-          {p.status === "Rejected" && <span className="chip red" style={{ alignSelf: "flex-start" }}>{t("comm.rejected", { note: p.moderationNote ?? "" })}</span>}
-          {p.status === "Approved" && <button className={`small ${p.cheeredByMe ? "" : "secondary"}`} style={{ alignSelf: "flex-start" }} onClick={() => cheer(p)}>👏 {p.cheers}</button>}
-        </article>
-      ))}
+      <Link className="button" href="/community" style={{ minHeight: 50, display: "flex", alignItems: "center", justifyContent: "center" }}>{t("comm.open_feed")}</Link>
+      <Link className="button secondary" href="/more/groups" style={{ minHeight: 50, display: "flex", alignItems: "center", justifyContent: "center" }}>{t("groups.title")}</Link>
     </div>
   );
 }
@@ -134,6 +143,8 @@ function Calls() {
   const { toast } = useAgent();
   const { data, reload } = useLoad<Slot[]>("/v1/mentor/slots");
   const [error, setError] = useState<unknown>(null);
+  const [booking, setBooking] = useState<Slot | null>(null);
+  const [topic, setTopic] = useState("");
   if (!data) return <Skeleton h={60} n={3} />;
   if (data.length === 0) return <div className="empty">{t("mentor.no_slots")}</div>;
   const fmt = (d: string) => new Date(d).toLocaleString(locale === "en" ? "en-IN" : `${locale}-IN`, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
@@ -143,20 +154,28 @@ function Calls() {
       <div className="list">
         {data.map((s) => (
           <div key={s.id}>
-            <div className="grow"><div style={{ fontWeight: 600 }}>{fmt(s.startsAt)}</div><div className="sub">{s.mentorName} · {s.minutes} min</div></div>
+            <div className="grow"><div style={{ fontWeight: 600 }}>{fmt(s.startsAt)}</div><div className="sub">{s.mentorName} · {s.minutes} min{s.mine && s.topic ? ` · ${s.topic}` : ""}</div></div>
             {s.mine ? (
               <div className="row">
                 {s.joinUrl && <a className="button small" href={s.joinUrl} target="_blank" rel="noopener noreferrer">{t("event.join")}</a>}
                 <button className="secondary small" onClick={async () => { await api(`/v1/mentor/slots/${s.id}/cancel`, { method: "POST" }); reload(); }}>{t("mentor.cancel")}</button>
               </div>
             ) : (
-              <button className="small" onClick={async () => {
-                try { await api(`/v1/mentor/slots/${s.id}/book`, { method: "POST", json: { topic: null } }); toast(t("mentor.booked")); reload(); } catch (e) { setError(e); }
-              }}>{t("mentor.book")}</button>
+              <button className="small" onClick={() => setBooking(s)}>{t("mentor.book")}</button>
             )}
           </div>
         ))}
       </div>
+      <div className="muted" style={{ fontSize: "0.78rem" }}>{t("mentor.booking_policy")}</div>
+      {booking && (
+        <Sheet title={t("mentor.book")} onClose={() => setBooking(null)}>
+          <div>{fmt(booking.startsAt)} · {booking.mentorName} · {booking.minutes} min · {t("mentor.video_call")}</div>
+          <label>{t("mentor.reason")}<textarea rows={3} value={topic} onChange={(e) => setTopic(e.target.value)} /></label>
+          <button onClick={async () => {
+            try { await api(`/v1/mentor/slots/${booking.id}/book`, { method: "POST", json: { topic: topic.trim() || null } }); toast(t("mentor.booked")); setBooking(null); setTopic(""); reload(); } catch (e) { setError(e); setBooking(null); }
+          }}>{t("mentor.confirm_booking")}</button>
+        </Sheet>
+      )}
     </div>
   );
 }

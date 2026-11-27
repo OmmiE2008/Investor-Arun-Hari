@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { Skeleton, useLoad } from "@/components/agent/shell";
+import { useState } from "react";
+import { Skeleton, useAgent, useLoad } from "@/components/agent/shell";
+import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 
 type Detail = { course: { title: string; description: string; lessons: number; completed: number }; lessons: { id: string; order: number; title: string; kind: string; minutes: number; completed: boolean; score?: number }[] };
@@ -11,6 +13,9 @@ export default function CoursePage() {
   const { t } = useI18n();
   const { id } = useParams<{ id: string }>();
   const { data } = useLoad<Detail>(`/v1/academy/courses/${id}`);
+  const { toast } = useAgent();
+  const [rating, setRating] = useState(0);
+  const [comment, setComment] = useState("");
   if (!data) return <Skeleton h={70} n={3} />;
   const next = data.lessons.find((l) => !l.completed);
   return (
@@ -29,6 +34,15 @@ export default function CoursePage() {
           </Link>
         ))}
       </div>
+      {data.course.lessons > 0 && data.course.completed >= data.course.lessons && <Link className="button secondary" href={`/more/achievements/certificate?c=${id}`}>🎓 {t("ach.certificate")}</Link>}
+      {data.course.completed > 0 && (
+        <section className="card stack" style={{ gap: 6 }}>
+          <strong>{t("course.feedback")}</strong>
+          <div className="row" style={{ gap: 4 }}>{[1, 2, 3, 4, 5].map((n) => <button key={n} className={`small ${rating >= n ? "" : "secondary"}`} aria-label={`${n}`} onClick={() => setRating(n)}>★</button>)}</div>
+          <textarea rows={2} value={comment} onChange={(e) => setComment(e.target.value)} placeholder={t("course.feedback_hint")} />
+          <button disabled={!rating} onClick={async () => { await api(`/v1/academy/courses/${id}/feedback`, { method: "POST", json: { rating, comment: comment || null, lessonId: null } }).catch(() => undefined); setRating(0); setComment(""); toast(t("coach.thanks")); }}>{t("course.send_feedback")}</button>
+        </section>
+      )}
     </div>
   );
 }

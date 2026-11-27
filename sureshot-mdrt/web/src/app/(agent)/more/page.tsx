@@ -16,7 +16,15 @@ export default function MorePage() {
   const [langs, setLangs] = useState<Lang[]>([]);
   useEffect(() => { api<Lang[]>("/v1/languages").then(setLangs).catch(() => undefined); }, []);
   const items = [
+    on("daily_execution") && { href: "/more/tasks", label: t("tasks.title"), icon: "check", tone: "green" },
+    on("daily_execution") && { href: "/more/discipline", label: t("disc.title"), icon: "chart", tone: "red" },
+    on("daily_execution") && { href: "/more/history", label: t("hist.title"), icon: "list", tone: "gray" },
     on("daily_execution") && { href: "/more/calendar", label: t("more.calendar"), icon: "calendar", tone: "blue" },
+    { href: "/more/mdrt", label: t("mdrt.title"), icon: "trophy", tone: "amber" },
+    on("community") && { href: "/community", label: t("mentor.community"), icon: "users", tone: "teal" },
+    on("groups") && { href: "/more/groups", label: t("groups.title"), icon: "users", tone: "purple" },
+    on("achievements") && { href: "/more/achievements", label: t("ach.title"), icon: "sparkle", tone: "amber" },
+    on("accountability") && { href: "/more/accountability", label: t("acc.title"), icon: "shield", tone: "gray" },
     on("leave") && { href: "/more/leave", label: t("more.leave"), icon: "leave", tone: "amber" },
     on("competitions") && { href: "/more/competitions", label: t("more.competitions"), icon: "trophy", tone: "purple" },
     on("notifications") && { href: "/more/notifications", label: t("more.notifications"), icon: "bell", tone: "red", badge: unread },
@@ -31,6 +39,7 @@ export default function MorePage() {
     { href: "/more/growth", label: t("more.growth"), icon: "sparkle", tone: "green" },
     { href: "/more/privacy", label: t("more.privacy"), icon: "shield", tone: "gray" },
     { href: "/more/devices", label: t("more.devices"), icon: "phone", tone: "blue" },
+    { href: "/more/settings", label: t("set.title"), icon: "settings", tone: "gray" },
   ].filter(Boolean) as { href: string; label: string; icon: string; tone: Tone; badge?: number }[];
   return (
     <div className="stack">

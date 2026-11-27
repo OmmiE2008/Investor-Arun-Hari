@@ -25,7 +25,7 @@ export default function WebinarsPage() {
       <ErrorBox error={error} />
       {!list ? <Skeleton h={90} n={3} /> : list.length === 0 ? <div className="empty">{t("webinar.none")}</div> : list.map((w) => (
         <section key={w.id} className="card stack" style={{ gap: 6 }}>
-          <div className="row"><strong>{w.title}</strong><span className="spacer" />{w.mandatory && <span className="chip">{t("webinar.mandatory")}</span>}</div>
+          <div className="row"><a href={`/learn/webinars/${w.id}`} style={{ color: "inherit" }}><strong>{w.title}</strong></a><span className="spacer" />{w.mandatory && <span className="chip">{t("webinar.mandatory")}</span>}</div>
           <div className="muted" style={{ fontSize: "0.85rem" }}>{fmtDate(w.startsAt, locale, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })} · {w.trainer}</div>
           {w.description && <div style={{ fontSize: "0.9rem" }}>{w.description}</div>}
           <div className="row">

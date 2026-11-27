@@ -99,6 +99,10 @@ export default function HomePage() {
         on("ai_coach") && { href: "/learn?tab=coach", icon: "sparkle", label: t("learn.coach"), tone: "purple" as Tone },
         on("daily_execution") && { href: "/more/calendar", icon: "calendar", label: t("more.calendar"), tone: "blue" as Tone },
         on("mentorship") && { href: "/mentor", icon: "chat", label: t("mentor.ask"), tone: "teal" as Tone },
+        on("daily_execution") && { href: "/more/tasks", icon: "check", label: t("tasks.title"), tone: "green" as Tone },
+        on("daily_execution") && { href: "/more/discipline", icon: "chart", label: t("disc.title"), tone: "red" as Tone },
+        { href: "/more/mdrt", icon: "trophy", label: t("mdrt.title"), tone: "amber" as Tone },
+        on("community") && { href: "/community", icon: "users", label: t("mentor.community"), tone: "purple" as Tone },
       ].filter(Boolean) as { href: string; icon: string; label: string; tone: Tone }[]} />
 
 
