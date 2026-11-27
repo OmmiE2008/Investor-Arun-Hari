@@ -25,6 +25,11 @@ export default function MorePage() {
     on("business_verification") && { href: "/plan?tab=business", label: t("plan.business"), icon: "briefcase", tone: "green" },
     on("goals") && { href: "/plan", label: t("plan.goals"), icon: "plan", tone: "red" },
     on("content_library") && { href: "/learn?tab=library", label: t("learn.library"), icon: "library", tone: "blue" },
+    on("role_play") && { href: "/more/practice", label: t("more.practice"), icon: "chat", tone: "teal" },
+    on("voice_reporting") && { href: "/more/voice", label: t("more.voice"), icon: "phone", tone: "red" },
+    on("academy") && { href: "/more/webinars", label: t("more.webinars"), icon: "video", tone: "purple" },
+    { href: "/more/growth", label: t("more.growth"), icon: "sparkle", tone: "green" },
+    { href: "/more/privacy", label: t("more.privacy"), icon: "shield", tone: "gray" },
   ].filter(Boolean) as { href: string; label: string; icon: string; tone: Tone; badge?: number }[];
   return (
     <div className="stack">

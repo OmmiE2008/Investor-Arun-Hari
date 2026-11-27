@@ -39,6 +39,8 @@ public class Seeder(AppDbContext db, IPasswordService passwords, IConfiguration 
         ("whatsapp", "WhatsApp messages (needs provider and templates, D-10)."),
         ("groups", "Language, experience and other groups with moderated group rooms."),
         ("achievements", "Achievement badges and the agent's rewards."),
+        ("role_play", "AI sales role-play practice with seven customer personas and scored feedback."),
+        ("voice_reporting", "Daily report by voice: consent, transcript, extracted figures, agent confirms before submitting."),
     };
 
     private static readonly (string Code, string English, string Native, bool Rtl, bool Enabled)[] LanguageSeed =

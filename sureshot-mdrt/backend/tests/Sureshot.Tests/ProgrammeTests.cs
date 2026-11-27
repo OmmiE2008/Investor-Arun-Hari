@@ -206,7 +206,7 @@ public class ProgrammeTests(TestApp app)
         var summary = await owner.GetJsonAsync($"/v1/admin/reports/summary?cohortId={cohortId}");
         Assert.Equal(2, summary["verifiedPolicies"]!.GetValue<int>());
         var csv = await owner.Client.GetStringAsync($"/v1/admin/reports/agents.csv?cohortId={cohortId}");
-        Assert.Contains("verified_premium", csv);
+        Assert.Contains("Premium (verified)", csv);
         Assert.Equal(HttpStatusCode.Forbidden, (await a1.Client.GetAsync("/v1/admin/reports/summary")).StatusCode);
     }
 

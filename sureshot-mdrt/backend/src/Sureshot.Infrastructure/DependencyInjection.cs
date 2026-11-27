@@ -1,3 +1,5 @@
+using Sureshot.Application.Ai;
+using Sureshot.Infrastructure.Ai;
 using Sureshot.Application.Intelligence;
 using Sureshot.Application.Files;
 using Sureshot.Infrastructure.Storage;
@@ -95,6 +97,18 @@ public static class DependencyInjection
         services.AddScoped<FileService>();
         services.AddScoped<WebinarService>();
         services.AddScoped<IntelligenceService>();
+        services.AddScoped<MentorEffectivenessService>();
+        services.AddScoped<ExportService>();
+        services.AddScoped<PrivacyService>();
+        services.AddScoped<RolePlayService>();
+        services.AddScoped<VoiceReportService>();
+        // Language model for role-play and voice extraction: Claude when a key is configured (Ai:ApiKey or ANTHROPIC_API_KEY), rules otherwise.
+        services.AddOptions<AiOptions>().Bind(config.GetSection(AiOptions.Section))
+            .PostConfigure(o => o.ApiKey = string.IsNullOrWhiteSpace(o.ApiKey) ? Environment.GetEnvironmentVariable("ANTHROPIC_API_KEY") : o.ApiKey);
+        if (!string.IsNullOrWhiteSpace(config[$"{AiOptions.Section}:ApiKey"]) || !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("ANTHROPIC_API_KEY")))
+            services.AddSingleton<ILanguageModel, ClaudeLanguageModel>();
+        else services.AddSingleton<ILanguageModel, NoLanguageModel>();
+        services.AddSingleton<ISpeechTranscriber, NoSpeechTranscriber>();
         services.AddScoped<Seeder>();
         return services;
     }

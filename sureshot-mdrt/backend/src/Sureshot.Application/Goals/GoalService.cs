@@ -17,7 +17,8 @@ public record GoalVersionDto(Guid Id, int Version, DateTimeOffset LockedAt, Dict
     JsonElement Planner, string Declaration, bool ViaReset);
 public record ResetDto(Guid Id, Guid AgentId, string AgentName, string Reason, Dictionary<string, decimal> Current, Dictionary<string, decimal> Proposed,
     ResetStatus Status, DateTimeOffset RequestedAt, string? DecisionNote, bool RequestedByAgent);
-public record PlannerDefaults(decimal? AveragePremium, decimal? CloseRate, decimal? PresentationRate, decimal? ContactRate);
+/// <summary>Planner starting rates. Sources says where each came from: "history" (the agent's own reports and verified business), "assessment" or "default".</summary>
+public record PlannerDefaults(decimal? AveragePremium, decimal? CloseRate, decimal? PresentationRate, decimal? ContactRate, Dictionary<string, string>? Sources = null);
 public record MyGoals(List<MetricDto> Metrics, Dictionary<string, decimal> Draft, GoalVersionDto? Current, int Versions, ResetDto? PendingReset,
     PlannerDefaults Defaults, string Declaration);
 public record PlanRequest(decimal AnnualPremium, decimal AveragePremium, decimal CloseRate, decimal PresentationRate, decimal ContactRate);
@@ -54,19 +55,53 @@ public class GoalService(IAppDbContext db, ICurrentUser current, IClock clock, A
         var user = await db.Users.AsNoTracking().FirstAsync(u => u.Id == me, ct);
         return new MyGoals(metrics.Select(ToDto).ToList(), draft?.Values ?? new(), currentVersion is null ? null : ToDto(currentVersion), versions,
             pending is null ? null : ToDto(pending, user.FullName, currentVersion?.Values ?? new(), me),
-            await DefaultsFromAssessmentAsync(me, ct), Declaration);
+            await DefaultsAsync(me, e.Id, ct), Declaration);
     }
 
-    /// <summary>Suggests planner rates from the agent's own assessment answers (average premium, meetings, presentations, conversions).</summary>
-    private async Task<PlannerDefaults> DefaultsFromAssessmentAsync(Guid userId, CancellationToken ct)
+    /// <summary>Minimum volumes before the agent's own history replaces the assessment answers (brief: "wherever reliable data is available").</summary>
+    public const int MinVerifiedPolicies = 3, MinPresentations = 10, MinMeetings = 10, MinProspects = 20;
+
+    /// <summary>
+    /// Suggests planner rates. Uses the agent's actual ratios from daily reports and verified business when there is enough data,
+    /// otherwise the assessment answers, otherwise programme defaults. Each rate says which source it came from.
+    /// </summary>
+    private async Task<PlannerDefaults> DefaultsAsync(Guid userId, Guid enrolmentId, CancellationToken ct)
     {
         var baseline = await db.SkillProfiles.AsNoTracking().Where(p => p.UserId == userId).OrderByDescending(p => p.GeneratedAt)
             .Select(p => p.Baseline).FirstOrDefaultAsync(ct) ?? new();
-        decimal? avg = baseline.GetValueOrDefault("Q5.11") is > 0 and var a ? a : null;
-        decimal? close = baseline.GetValueOrDefault("Q8.3") is > 0 and var c ? Math.Round(c / 10m, 2) : null;
-        decimal? present = baseline.GetValueOrDefault("Q8.1") is > 0 and var m && baseline.GetValueOrDefault("Q8.2") is > 0 and var p
+        var reports = await db.DailyReports.AsNoTracking().Where(r => r.EnrolmentId == enrolmentId).Select(r => r.Values).ToListAsync(ct);
+        var verified = await db.BusinessEntries.AsNoTracking()
+            .Where(b => b.EnrolmentId == enrolmentId && b.Status == Sureshot.Domain.Performance.VerificationStatus.Verified)
+            .Select(b => b.FirstYearPremium).ToListAsync(ct);
+        return Defaults(baseline, reports, verified);
+    }
+
+    public static PlannerDefaults Defaults(Dictionary<string, decimal> baseline, List<Dictionary<string, decimal>> reports, List<decimal> verifiedPremiums)
+    {
+        decimal Sum(string code) => reports.Sum(r => r.GetValueOrDefault(code));
+        var prospects = Sum("prospects"); var meetings = Sum("meetings"); var presentations = Sum("presentations");
+        var sources = new Dictionary<string, string>();
+
+        decimal Pick(string key, decimal? history, decimal? assessment, decimal fallback)
+        {
+            if (history is { } h) { sources[key] = "history"; return h; }
+            if (assessment is { } a) { sources[key] = "assessment"; return a; }
+            sources[key] = "default"; return fallback;
+        }
+
+        decimal? avgHist = verifiedPremiums.Count >= MinVerifiedPolicies ? Math.Round(verifiedPremiums.Average(), 0) : null;
+        decimal? closeHist = verifiedPremiums.Count >= MinVerifiedPolicies && presentations >= MinPresentations
+            ? Math.Clamp(Math.Round(verifiedPremiums.Count / presentations, 2), 0.01m, 1m) : null;
+        decimal? presentHist = meetings >= MinMeetings ? Math.Clamp(Math.Round(presentations / meetings, 2), 0.01m, 1m) : null;
+        decimal? contactHist = prospects >= MinProspects ? Math.Clamp(Math.Round(meetings / prospects, 2), 0.01m, 1m) : null;
+
+        decimal? avgA = baseline.GetValueOrDefault("Q5.11") is > 0 and var a ? a : null;
+        decimal? closeA = baseline.GetValueOrDefault("Q8.3") is > 0 and var c ? Math.Round(c / 10m, 2) : null;
+        decimal? presentA = baseline.GetValueOrDefault("Q8.1") is > 0 and var m && baseline.GetValueOrDefault("Q8.2") is > 0 and var p
             ? Math.Min(1m, Math.Round(p / m, 2)) : null;
-        return new PlannerDefaults(avg ?? 30000, close ?? 0.3m, present ?? 0.6m, 0.5m);
+
+        return new PlannerDefaults(Pick("averagePremium", avgHist, avgA, 30000), Pick("closeRate", closeHist, closeA, 0.3m),
+            Pick("presentationRate", presentHist, presentA, 0.6m), Pick("contactRate", contactHist, null, 0.5m), sources);
     }
 
     public IReadOnlyList<PlannerScenario> Plan(PlanRequest r)

@@ -962,6 +962,86 @@ namespace Sureshot.Infrastructure.Persistence.Migrations
                     b.ToTable("task_entries", "daily");
                 });
 
+            modelBuilder.Entity("Sureshot.Domain.Daily.VoiceReport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AudioFileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("audio_file_id");
+
+                    b.Property<string>("Confirmed")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("confirmed");
+
+                    b.Property<DateTimeOffset?>("ConfirmedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("confirmed_at");
+
+                    b.Property<DateTimeOffset>("ConsentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("consent_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<string>("Engine")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("engine");
+
+                    b.Property<Guid>("EnrolmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("enrolment_id");
+
+                    b.Property<string>("Extracted")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("extracted");
+
+                    b.Property<string>("ExtractedNote")
+                        .HasColumnType("text")
+                        .HasColumnName("extracted_note");
+
+                    b.Property<string>("Locale")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("locale");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Transcript")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("transcript");
+
+                    b.Property<string>("TranscriptSource")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("transcript_source");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_voice_reports");
+
+                    b.HasIndex("UserId", "Date")
+                        .HasDatabaseName("ix_voice_reports_user_id_date");
+
+                    b.ToTable("voice_reports", "daily");
+                });
+
             modelBuilder.Entity("Sureshot.Domain.Engagement.Device", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3766,6 +3846,85 @@ namespace Sureshot.Infrastructure.Persistence.Migrations
                     b.ToTable("query_messages", "learning");
                 });
 
+            modelBuilder.Entity("Sureshot.Domain.Learning.RolePlaySession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<string>("Engine")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("engine");
+
+                    b.Property<string>("EthicsFlags")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("ethics_flags");
+
+                    b.Property<string>("Improvements")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("improvements");
+
+                    b.Property<string>("Locale")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("locale");
+
+                    b.Property<int?>("Overall")
+                        .HasColumnType("integer")
+                        .HasColumnName("overall");
+
+                    b.Property<string>("Persona")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("persona");
+
+                    b.Property<string>("Scenario")
+                        .HasColumnType("text")
+                        .HasColumnName("scenario");
+
+                    b.Property<string>("Scores")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("scores");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Strengths")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("strengths");
+
+                    b.Property<string>("Turns")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("turns");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_role_play_sessions");
+
+                    b.HasIndex("UserId", "StartedAt")
+                        .HasDatabaseName("ix_role_play_sessions_user_id_started_at");
+
+                    b.ToTable("role_play_sessions", "learning");
+                });
+
             modelBuilder.Entity("Sureshot.Domain.Learning.Webinar", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4546,6 +4705,68 @@ namespace Sureshot.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_outbox_emails_sent_at");
 
                     b.ToTable("outbox_emails", "core");
+                });
+
+            modelBuilder.Entity("Sureshot.Domain.Platform.PrivacyRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by");
+
+                    b.Property<string>("DecisionNote")
+                        .HasColumnType("text")
+                        .HasColumnName("decision_note");
+
+                    b.Property<string>("Details")
+                        .HasColumnType("text")
+                        .HasColumnName("details");
+
+                    b.Property<DateTimeOffset?>("DownloadUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("download_until");
+
+                    b.Property<int>("Downloads")
+                        .HasColumnType("integer")
+                        .HasColumnName("downloads");
+
+                    b.Property<DateTimeOffset>("DueAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("due_at");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer")
+                        .HasColumnName("kind");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_privacy_requests");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_privacy_requests_user_id");
+
+                    b.HasIndex("Status", "DueAt")
+                        .HasDatabaseName("ix_privacy_requests_status_due_at");
+
+                    b.ToTable("privacy_requests", "core");
                 });
 
             modelBuilder.Entity("Sureshot.Domain.Platform.SystemSetting", b =>

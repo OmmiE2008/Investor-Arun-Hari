@@ -154,12 +154,10 @@ public static class ProgrammeEndpoints
         var r = Admin(app, "/v1/admin/reports", "Admin reports");
         r.MapGet("/summary", (Guid? cohortId, ReportService svc, CancellationToken ct) => svc.SummaryAsync(cohortId, ct));
         r.MapGet("/agents", (Guid? cohortId, ReportService svc, CancellationToken ct) => svc.AgentsAsync(cohortId, ct));
-        r.MapGet("/agents.csv", async (Guid? cohortId, ReportService svc, AuditService audit, IAppDbContext db, CancellationToken ct) =>
+        r.MapGet("/agents.csv", async (Guid? cohortId, ExportService svc, CancellationToken ct) =>
         {
-            var bytes = await svc.AgentsCsvAsync(cohortId, ct);
-            audit.Record("report.exported", "report", "agents", after: new { cohortId });
-            await db.SaveChangesAsync(ct);
-            return Results.File(bytes, "text/csv", $"sureshot-agents-{DateTime.UtcNow:yyyyMMdd}.csv");
+            var file = await svc.ExportAsync("agents", "csv", cohortId, null, null, ct);
+            return Results.File(file.Content, file.ContentType, $"sureshot-agents-{DateTime.UtcNow:yyyyMMdd}.csv");
         });
     }
 }

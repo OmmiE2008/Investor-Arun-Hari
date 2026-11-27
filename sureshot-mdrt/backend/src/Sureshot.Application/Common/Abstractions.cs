@@ -102,6 +102,9 @@ public interface IAppDbContext
     DbSet<DevelopmentPlan> DevelopmentPlans { get; }
     DbSet<MdrtCriterion> MdrtCriteria { get; }
     DbSet<PrivateMotivation> PrivateMotivations { get; }
+    DbSet<RolePlaySession> RolePlaySessions { get; }
+    DbSet<VoiceReport> VoiceReports { get; }
+    DbSet<PrivacyRequest> PrivacyRequests { get; }
 
     DatabaseFacade Database { get; }
     Task<int> SaveChangesAsync(CancellationToken ct = default);

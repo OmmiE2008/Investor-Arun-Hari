@@ -24,6 +24,8 @@ public class SettingsService(IAppDbContext db)
         ["queries.first_response_hours.normal"] = ("24", "Hours to first reply on a normal query."),
         ["queries.first_response_hours.low"] = ("48", "Hours to first reply on a low-priority query."),
         ["queries.resolution_hours"] = ("72", "Hours to resolve a query before it escalates."),
+        ["privacy.response_days"] = ("30", "Days to complete a data export, deletion or correction request."),
+        ["privacy.export_days"] = ("7", "Days a completed data export stays downloadable."),
         ["queries.auto_close_days"] = ("7", "Days after resolution before a query closes by itself."),
         ["community.report_threshold"] = ("3", "Reports that hide a post or comment until a moderator reviews it."),
         ["webinars.join_open_minutes"] = ("15", "Minutes before the start when the join link appears."),

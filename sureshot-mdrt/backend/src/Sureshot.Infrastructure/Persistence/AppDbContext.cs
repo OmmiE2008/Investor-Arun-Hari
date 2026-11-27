@@ -79,6 +79,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<DevelopmentPlan> DevelopmentPlans => Set<DevelopmentPlan>();
     public DbSet<MdrtCriterion> MdrtCriteria => Set<MdrtCriterion>();
     public DbSet<PrivateMotivation> PrivateMotivations => Set<PrivateMotivation>();
+    public DbSet<RolePlaySession> RolePlaySessions => Set<RolePlaySession>();
+    public DbSet<VoiceReport> VoiceReports => Set<VoiceReport>();
+    public DbSet<PrivacyRequest> PrivacyRequests => Set<PrivacyRequest>();
     public DbSet<BusinessEntry> BusinessEntries => Set<BusinessEntry>();
     public DbSet<Competition> Competitions => Set<Competition>();
     public DbSet<Notice> Notices => Set<Notice>();
@@ -421,6 +424,24 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<Notice>(e => { e.ToTable("notices", "performance"); e.HasIndex(x => x.AgentId); });
         ConfigureGovernance(b);
         ConfigureEngagement(b);
+        b.Entity<RolePlaySession>(e =>
+        {
+            e.ToTable("role_play_sessions", "learning");
+            e.HasIndex(x => new { x.UserId, x.StartedAt });
+            e.Property(x => x.Turns).HasJson();
+            e.Property(x => x.Scores).HasJson();
+            e.Property(x => x.Strengths).HasJson();
+            e.Property(x => x.Improvements).HasJson();
+            e.Property(x => x.EthicsFlags).HasJson();
+        });
+        b.Entity<VoiceReport>(e =>
+        {
+            e.ToTable("voice_reports", "daily");
+            e.HasIndex(x => new { x.UserId, x.Date });
+            e.Property(x => x.Extracted).HasJson();
+            e.Property(x => x.Confirmed).HasJson();
+        });
+        b.Entity<PrivacyRequest>(e => { e.ToTable("privacy_requests"); e.HasIndex(x => new { x.Status, x.DueAt }); e.HasIndex(x => x.UserId); });
         b.Entity<InterventionAlert>(e =>
         {
             e.ToTable("alerts", "intelligence");

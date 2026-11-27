@@ -916,7 +916,7 @@ public record WithdrawRequest(string Reason);
 public record ContentUse(string Kind);
 public record ContentUseResult(int Downloads, int Shares, Sureshot.Application.Files.FileLink? File);
 public record CoachSource(string Kind, Guid Id, string Title);
-public record CoachAnswer(bool Found, string Answer, List<CoachSource> Sources, List<string> Suggestions);
+public record CoachAnswer(bool Found, string Answer, List<CoachSource> Sources, List<string> Suggestions, string Engine = "retrieval");
 public record AskCoachRequest(string Question);
 
 /// <summary>Content distribution centre (prompt 16, blueprint 9.5, AD25): metadata, approval, audience, schedule, expiry and usage tracking.</summary>
@@ -1077,7 +1077,7 @@ public class ContentService(IAppDbContext db, ICurrentUser current, IClock clock
 /// It never invents an answer; when nothing matches it offers to send the question to a mentor.
 /// A language model can later rephrase the retrieved passages, behind the same "approved sources only" rule.
 /// </summary>
-public class CoachService(IAppDbContext db, ICurrentUser current)
+public class CoachService(IAppDbContext db, ICurrentUser current, Sureshot.Application.Ai.ILanguageModel model)
 {
     private static readonly HashSet<string> Stop = new(StringComparer.OrdinalIgnoreCase)
     { "the", "a", "an", "to", "of", "and", "or", "is", "are", "how", "what", "do", "i", "my", "for", "in", "on", "can", "with", "when", "why", "should", "about", "me", "it", "be" };
@@ -1105,7 +1105,24 @@ public class CoachService(IAppDbContext db, ICurrentUser current)
             return new CoachAnswer(false, "I don't have approved material on that yet. Send it to your mentor and they will answer.", new(), dev.Take(2).ToList());
 
         var best = candidates[0].x;
-        return new CoachAnswer(true, Excerpt(best.Text, terms), candidates.Select(c => new CoachSource(c.x.Kind, c.x.Id, c.x.Title)).ToList(), dev.Take(2).ToList());
+        var sources = candidates.Select(c => new CoachSource(c.x.Kind, c.x.Id, c.x.Title)).ToList();
+        if (model.IsConfigured)
+        {
+            // Retrieval-augmented answer: the model sees only the approved passages and must cite them; anything else goes to a mentor.
+            var locale = await db.Users.Where(u => u.Id == me).Select(u => u.Locale).FirstAsync(ct);
+            var passages = string.Join("\n\n", candidates.Select((c, i) => $"[{i + 1}] {c.x.Title}\n{(c.x.Text.Length > 4000 ? c.x.Text[..4000] : c.x.Text)}"));
+            var system = $"""
+                You are the SURESHOT MDRT coach for life insurance agents in India. Answer only from the numbered approved passages below and cite them like [1].
+                If the passages do not answer the question, say so in one sentence and suggest asking a mentor. Never invent policy benefits, premiums,
+                product terms, regulatory rules or MDRT criteria, and never encourage misrepresentation or pressure selling.
+                Reply in {Sureshot.Application.Learning.RolePlayService.LanguageNames.GetValueOrDefault(locale, "English")}, in under 150 words.
+
+                {passages}
+                """;
+            var text = await model.CompleteAsync(system, new[] { new Sureshot.Application.Ai.LmTurn("user", question!.Trim()) }, 1000, ct);
+            if (text is not null) return new CoachAnswer(true, text, sources, dev.Take(2).ToList(), model.Engine);
+        }
+        return new CoachAnswer(true, Excerpt(best.Text, terms), sources, dev.Take(2).ToList());
     }
 
     /// <summary>The paragraph that mentions the most search terms, trimmed to a readable length.</summary>
