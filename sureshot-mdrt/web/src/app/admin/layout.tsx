@@ -42,6 +42,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   const daily = DAILY.filter((i) => allowed(me, i.permission));
   const groups = NAV.map((s) => ({ ...s, items: s.items.filter((i) => allowed(me, i.permission)) })).filter((s) => s.items.length > 0);
+  // The phone bar holds four daily pages; the others open the "More" list.
+  const phoneGroups = daily.length > 4 ? [{ section: "Daily", items: daily.slice(4) }, ...groups] : groups;
   const waiting: Record<string, number> = counts ? { "/admin/approvals": counts.pendingVerification + counts.pendingLeave + counts.pendingPosts, "/admin/mentoring": counts.openQueries } : {};
   const active = (href: string) => (path.startsWith(href) ? "active" : "");
   const signOut = async () => { await logout(); router.replace("/login"); };
@@ -70,7 +72,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         <main ref={main} hidden={menu}>{children}</main>
         {menu && (
           <section className="phone-menu">
-            {groups.map((s) => <div key={s.section}><h2>{s.section}</h2><Tiles cols={4} items={s.items.map((i) => ({ href: i.href, icon: i.icon, label: i.label, tone: i.tone }))} /></div>)}
+            {phoneGroups.map((s) => <div key={s.section}><h2>{s.section}</h2><Tiles cols={4} items={s.items.map((i) => ({ href: i.href, icon: i.icon, label: i.label, tone: i.tone }))} /></div>)}
             <button type="button" className="secondary" onClick={signOut}>Sign out</button>
           </section>
         )}
