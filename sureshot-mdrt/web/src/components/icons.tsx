@@ -50,6 +50,7 @@ const P: Record<string, React.ReactNode> = {
   download: <path d="M12 4v11M7 11l5 5 5-5M5 20h14" />,
   tick: <path d="M5 13l4 4L19 7" />,
   back: <path d="M15 5l-7 7 7 7" />,
+  dots: <><circle cx="12" cy="5" r="1.2" fill="currentColor" /><circle cx="12" cy="12" r="1.2" fill="currentColor" /><circle cx="12" cy="19" r="1.2" fill="currentColor" /></>,
   close: <path d="M6 6l12 12M18 6L6 18" />,
   mic: <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></>,
   send: <path d="M4 12l16-8-6 16-3-7z" />,

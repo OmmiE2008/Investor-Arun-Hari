@@ -3,7 +3,7 @@
 import { Fragment, useState } from "react";
 import { ErrorBox } from "@/components/ui";
 import { api } from "@/lib/api";
-import { Tabs, useAdminLoad, when } from "@/components/admin/kit";
+import { Tabs, useAdminLoad, when, words } from "@/components/admin/kit";
 
 type Template = { id: string; code: string; name: string; category: string; variants: Record<string, { title: string; body: string }>; whatsAppTemplate?: string; isApproved: boolean };
 type Campaign = { id: string; name: string; templateName: string; status: string; recurrence: string; sendAt: string; channels: string[]; condition: string; lastRunAt?: string; lastRunRecipients: number };
@@ -23,7 +23,7 @@ export default function EngagementPage() {
 
   return (
     <>
-      <h1>Engagement</h1>
+      <h1>Messages</h1>
       <p className="muted" style={{ marginTop: 0 }}>Messages respect each agent&apos;s quiet hours, muted categories and WhatsApp opt-in. Only approved templates can be sent.</p>
       <Tabs tabs={[["campaigns", "Campaigns"], ["templates", "Templates", pending], ["delivery", "Delivery"]]} value={tab} onChange={setTab} />
       <ErrorBox error={err || templates.error || campaigns.error || stats.error} />
@@ -32,8 +32,8 @@ export default function EngagementPage() {
           <thead><tr><th>Campaign</th><th>Template</th><th>When</th><th>Audience</th><th>Channels</th><th>Last run</th><th>Status</th><th /></tr></thead>
           <tbody>{(campaigns.data ?? []).map((c) => (
             <Fragment key={c.id}>
-              <tr><td><strong>{c.name}</strong></td><td>{c.templateName}</td><td>{c.recurrence} at {c.sendAt.slice(0, 5)}</td><td>{c.condition}</td><td>{c.channels.join(", ")}</td>
-                <td>{c.lastRunAt ? `${when(c.lastRunAt)} · ${c.lastRunRecipients}` : "–"}</td><td>{c.status}</td>
+              <tr><td><strong>{c.name}</strong></td><td className="m-hide">{c.templateName}</td><td>{c.recurrence} at {c.sendAt.slice(0, 5)}</td><td>{c.condition.replace(/([a-z])([A-Z])/g, "$1 $2")}</td><td className="m-hide">{c.channels.map(words).join(", ")}</td>
+                <td className={c.lastRunAt ? "" : "m-hide"}>{c.lastRunAt ? `${when(c.lastRunAt)} · ${c.lastRunRecipients}` : "–"}</td><td>{c.status}</td>
                 <td className="row" style={{ gap: 4 }}>
                   {c.status !== "Scheduled" ? <button className="small" onClick={() => run(() => api(`/v1/admin/engagement/campaigns/${c.id}/status`, { method: "POST", json: { status: "Scheduled" } }))}>Start</button>
                     : <button className="secondary small" onClick={() => run(() => api(`/v1/admin/engagement/campaigns/${c.id}/status`, { method: "POST", json: { status: "Paused" } }))}>Pause</button>}

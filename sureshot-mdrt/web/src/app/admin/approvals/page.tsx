@@ -6,7 +6,7 @@ import { ErrorBox } from "@/components/ui";
 import { api } from "@/lib/api";
 import { can, useAdminMe } from "@/components/admin/context";
 import { Agent360Drawer } from "@/components/admin/agent360";
-import { day, Decide, inr, Tabs, useAdminLoad, when } from "@/components/admin/kit";
+import { Clear, day, Decide, inr, Tabs, useAdminLoad, when } from "@/components/admin/kit";
 
 type Leave = { id: string; agentId: string; agentName: string; from: string; to: string; days: number; reason: string };
 type Biz = { id: string; agentId: string; agentName: string; date: string; policyNumber: string; customerInitials: string; planName: string; firstYearPremium: number; sumAssured?: number };
@@ -27,11 +27,13 @@ function Approvals() {
     can(me, "business.verify") && ["business", "Policies", biz.data?.length],
     can(me, "leave.approve") && ["leave", "Leave", leave.data?.length],
     can(me, "community.moderate") && ["posts", "Posts", posts.data?.length],
-    can(me, "goals.reset.approve") && ["resets", "Goal resets", resets.data?.length],
+    can(me, "goals.reset.approve") && ["resets", "Goal changes", resets.data?.length],
   ].filter(Boolean) as [string, string, number?][];
-  const [tab, setTab] = useState(params.get("tab") ?? tabs[0]?.[0] ?? "business");
+  const [picked, setTab] = useState<string | null>(params.get("tab"));
+  // Without a choice, open the first list that has something waiting.
+  const tab = picked ?? tabs.find((t) => t[2])?.[0] ?? tabs[0]?.[0] ?? "business";
   const [open, setOpen] = useState<string | null>(null);
-  const who = (id: string, name: string) => <button className="secondary small" style={{ border: "none", padding: 0, background: "none", fontWeight: 700 }} onClick={() => setOpen(id)}>{name}</button>;
+  const who = (id: string, name: string) => <button className="linklike" onClick={() => setOpen(id)}>{name}</button>;
 
   return (
     <>
@@ -40,7 +42,7 @@ function Approvals() {
       {tab === "business" && (
         <>
           <ErrorBox error={biz.error} />
-          <table>
+          <table className="boxed">
             <thead><tr><th>Agent</th><th>Policy</th><th>Customer</th><th>Plan</th><th>FY premium</th><th>Date</th><th /></tr></thead>
             <tbody>{(biz.data ?? []).map((b) => (
               <tr key={b.id}><td>{who(b.agentId, b.agentName)}</td><td><code>{b.policyNumber}</code></td><td>{b.customerInitials}</td><td>{b.planName}</td><td>{inr(b.firstYearPremium)}</td><td>{day(b.date)}</td>
@@ -49,12 +51,12 @@ function Approvals() {
                   onReject={(note) => api(`/v1/admin/business/${b.id}/verify`, { method: "POST", json: { verify: false, note } }).then(biz.reload)} /></td></tr>
             ))}</tbody>
           </table>
-          {biz.data?.length === 0 && <p className="muted">Nothing to verify.</p>}
+          {biz.data?.length === 0 && <Clear>No policies waiting.</Clear>}
         </>
       )}
       {tab === "leave" && (
         <>
-          <table>
+          <table className="boxed">
             <thead><tr><th>Agent</th><th>Dates</th><th>Days</th><th>Reason</th><th /></tr></thead>
             <tbody>{(leave.data ?? []).map((l) => (
               <tr key={l.id}><td>{who(l.agentId, l.agentName)}</td><td>{day(l.from)} – {day(l.to)}</td><td>{l.days}</td><td>{l.reason}</td>
@@ -62,7 +64,7 @@ function Approvals() {
                   onReject={(note) => api(`/v1/admin/daily/leave/${l.id}/reject`, { method: "POST", json: { note } }).then(leave.reload)} /></td></tr>
             ))}</tbody>
           </table>
-          {leave.data?.length === 0 && <p className="muted">No leave waiting.</p>}
+          {leave.data?.length === 0 && <Clear>No leave requests waiting.</Clear>}
         </>
       )}
       {tab === "posts" && (
@@ -75,7 +77,7 @@ function Approvals() {
                 onReject={(note) => api(`/v1/admin/community/posts/${p.id}/moderate`, { method: "POST", json: { approve: false, note } }).then(posts.reload)} />
             </div>
           ))}
-          {posts.data?.length === 0 && <p className="muted">No posts waiting.</p>}
+          {posts.data?.length === 0 && <Clear>No posts waiting.</Clear>}
         </div>
       )}
       {tab === "resets" && (
@@ -92,7 +94,7 @@ function Approvals() {
                 onReject={(note) => api(`/v1/admin/goals/reset-requests/${r.id}/reject`, { method: "POST", json: { note } }).then(resets.reload)} />
             </div>
           ))}
-          {resets.data?.length === 0 && <p className="muted">No reset requests.</p>}
+          {resets.data?.length === 0 && <Clear>No goal changes waiting.</Clear>}
         </div>
       )}
       {open && <Agent360Drawer agentId={open} onClose={() => setOpen(null)} />}

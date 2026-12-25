@@ -12,6 +12,7 @@ import 'package:sureshot_mdrt/api.dart';
 import 'package:sureshot_mdrt/app_state.dart';
 import 'package:sureshot_mdrt/i18n.dart';
 import 'package:sureshot_mdrt/main.dart';
+import 'package:sureshot_mdrt/screens/business.dart';
 import 'package:sureshot_mdrt/screens/programme.dart';
 import 'package:sureshot_mdrt/screens/report.dart';
 
@@ -141,12 +142,55 @@ void main() {
     expect(planGoals(1200000, 30000, 0.3, 0.6, 0.5), {'annual_fyp': 1200000, 'annual_policies': 40, 'weekly_presentations': 3, 'weekly_meetings': 5, 'daily_prospects': 2});
   });
 
+  testWidgets('a policy is added from the phone, and a refusal keeps what was typed', (tester) async {
+    tester.view.physicalSize = const Size(360 * 2, 760 * 2);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    await tester.runAsync(_realFonts);
+    final en = (jsonDecode(File('assets/i18n/en.json').readAsStringSync()) as Map).cast<String, String>();
+    final posts = <Map>[];
+    final policies = <Map>[];
+    final api = Api(store: MemoryStore(), baseUrl: 'http://x', client: MockClient((req) async {
+      if (req.method == 'POST') {
+        final b = jsonDecode(req.body) as Map;
+        posts.add(b);
+        if (posts.length == 1) return json({'code': 'conflict', 'message': 'This policy is already reported.'}, 409);
+        policies.add({...b, 'id': '1', 'status': 'Pending'});
+        return json(policies.first);
+      }
+      return req.url.path == '/v1/today' ? json({'progress': {'targetSet': false, 'verified': 26000, 'pending': 0, 'goalPremium': 600000, 'goalPercent': 4}}) : json(policies);
+    }));
+    final state = AppState(api)..strings = Strings('en', const {}, en);
+    await tester.pumpWidget(RepaintBoundary(key: const Key('shot'), child: AppScope(state: state, child: const MaterialApp(home: BusinessScreen()))));
+    await tester.pumpAndSettle();
+    expect(find.text('4%'), findsOneWidget);
+    await tester.tap(find.text('Add a policy'));
+    await tester.pumpAndSettle();
+    FilledButton send() => tester.widget(find.byKey(const Key('biz_send')));
+    expect(send().onPressed, isNull);
+    for (final (k, v) in [('biz_policy', '512400913'), ('biz_plan', 'Jeevan Anand'), ('biz_premium', '36000'), ('biz_initials', 'RM')]) {
+      await tester.enterText(find.byKey(Key(k)), v);
+    }
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('biz_send')));
+    await tester.pumpAndSettle();
+    expect(find.text('This policy is already reported.'), findsOneWidget);
+    await _shot(tester, 'addpolicy');
+    await tester.tap(find.byKey(const Key('biz_send')));
+    await tester.pumpAndSettle();
+    expect(posts.last['firstYearPremium'], 36000);
+    expect(posts.last['date'], isoDate(DateTime.now()));
+    expect(find.text('Jeevan Anand, RM'), findsOneWidget);
+    expect(find.text('₹36,000'), findsOneWidget);
+    await _shot(tester, 'business');
+  });
+
   testWidgets('home, plan, discipline and more fit a small phone; unsent taps survive a tab change', (tester) async {
     await tester.runAsync(_realFonts);
     tester.view.physicalSize = const Size(360 * 2, 760 * 2);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
-    final en = (jsonDecode(await rootBundle.loadString('assets/i18n/en.json')) as Map).cast<String, String>();
+    final en = (jsonDecode(File('assets/i18n/en.json').readAsStringSync()) as Map).cast<String, String>();
     final today = {
       'programmeDay': 13, 'totalDays': 365, 'today': '2026-12-25', 'reportState': 'due', 'deadline': '2026-12-25T20:29:00Z',
       'today_Values': <String, num>{}, 'targets': {'calls': 10, 'prospects': 4, 'meetings': 2, 'presentations': 1}, 'discipline': {'streak': 12, 'score': 86},
@@ -163,7 +207,7 @@ void main() {
         }));
     final state = AppState(api)
       ..strings = Strings('en', const {}, en)
-      ..me = {'fullName': 'Priya Sharma', 'cohort': {'programmeDay': 13}, 'enabledFeatures': ['daily_execution', 'goals', 'academy', 'ai_coach', 'mentorship', 'community', 'groups', 'competitions', 'achievements', 'content_library', 'accountability', 'assessment', 'leave', 'role_play', 'voice_reporting', 'notifications']};
+      ..me = {'fullName': 'Priya Sharma', 'cohort': {'programmeDay': 13}, 'enabledFeatures': ['daily_execution', 'business_verification', 'goals', 'academy', 'ai_coach', 'mentorship', 'community', 'groups', 'competitions', 'achievements', 'content_library', 'accountability', 'assessment', 'leave', 'role_play', 'voice_reporting', 'notifications']};
     await tester.pumpWidget(RepaintBoundary(key: const Key('shot'), child: SureshotApp(state: state..starting = false)));
     await tester.pumpAndSettle();
     expect(find.text('Hi Priya'), findsOneWidget);
@@ -196,7 +240,10 @@ void main() {
 }
 
 /// The default test font draws every letter as a wide block, so layouts look taller than on a phone.
+bool _fontsLoaded = false;
 Future<void> _realFonts() async {
+  if (_fontsLoaded) return;
+  _fontsLoaded = true;
   final dir = '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts';
   for (final (family, files) in [('Roboto', ['Roboto-Regular.ttf', 'Roboto-Medium.ttf', 'Roboto-Bold.ttf', 'Roboto-Black.ttf']), ('MaterialIcons', ['MaterialIcons-Regular.otf'])]) {
     final loader = FontLoader(family);

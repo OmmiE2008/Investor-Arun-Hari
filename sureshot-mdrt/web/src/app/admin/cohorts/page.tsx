@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { ErrorBox, fieldErrors } from "@/components/ui";
 import { api } from "@/lib/api";
+import { useAsk } from "@/components/admin/kit";
 import { can, useAdminMe } from "@/components/admin/context";
 
 type Cohort = { id: string; code: string; name: string; timeZone: string; day1Date?: string; day1Time: string; programmeLengthDays: number; endDate?: string;
@@ -17,6 +18,7 @@ export default function CohortsPage() {
   const [editing, setEditing] = useState<string | "new" | null>(null);
   const [form, setForm] = useState(blank);
   const [error, setError] = useState<unknown>(null);
+  const [ask, dialog] = useAsk();
   const errs = fieldErrors(error);
   const load = useCallback(() => api<Cohort[]>("/v1/admin/cohorts").then(setItems).catch(setError), []);
   useEffect(() => { load(); }, [load]);
@@ -44,15 +46,15 @@ export default function CohortsPage() {
   }
 
   async function rotate(c: Cohort) {
-    if (!window.confirm(`Make a new invite code for ${c.name}? The old code stops working.`)) return;
+    if (!(await ask({ title: `New invite code for ${c.name}?`, confirm: "Make new code", hint: "The old code stops working.", noText: true }))) return;
     await api(`/v1/admin/cohorts/${c.id}/invite-code`, { method: "POST" }).catch(setError);
     await load();
   }
 
   return (
     <>
-      <div className="row"><h1>Cohorts</h1><span className="spacer" />{manage && <button onClick={() => { setEditing("new"); setForm(blank); }}>New cohort</button>}</div>
-      <p className="muted">Day 1 is set per cohort; the programme end date is calculated from it. Changing a scheduled day 1 needs a reason and is audited.</p>
+      <div className="row">{dialog}<h1>Cohorts</h1><span className="spacer" />{manage && <button onClick={() => { setEditing("new"); setForm(blank); }}>New cohort</button>}</div>
+      <p className="muted">Each cohort has its own day 1. The end date follows from it.</p>
       <ErrorBox error={error} />
       {editing && (
         <form className="card stack" onSubmit={save} style={{ marginBottom: 16 }}>

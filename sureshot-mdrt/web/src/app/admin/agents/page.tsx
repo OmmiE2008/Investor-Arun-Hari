@@ -3,6 +3,8 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { ErrorBox, fieldErrors } from "@/components/ui";
 import { api } from "@/lib/api";
+import { Icon } from "@/components/icons";
+import { Modal, Pager, useAsk, when } from "@/components/admin/kit";
 import { can, useAdminMe } from "@/components/admin/context";
 import { Credential, CredentialsPanel } from "@/components/admin/credentials";
 import { Agent360Drawer } from "@/components/admin/agent360";
@@ -23,6 +25,8 @@ export default function AgentsPage() {
   const [creds, setCreds] = useState<Credential[]>([]);
   const [showCreate, setShowCreate] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
+  const [menu, setMenu] = useState<string | null>(null);
+  const [ask, dialog] = useAsk();
   const manage = can(me, "users.manage");
 
   const load = useCallback(async () => {
@@ -39,11 +43,21 @@ export default function AgentsPage() {
     }
   }, [page, search, status, cohortId]);
 
-  useEffect(() => { load(); }, [load]);
+  // Results follow the typing after a short pause, so there is no search button to press.
+  useEffect(() => { const wait = setTimeout(load, 250); return () => clearTimeout(wait); }, [load]);
+  useEffect(() => {
+    if (!menu) return;
+    const shut = () => setMenu(null);
+    window.addEventListener("click", shut);
+    return () => window.removeEventListener("click", shut);
+  }, [menu]);
   useEffect(() => { if (can(me, "cohorts.view")) api<Cohort[]>("/v1/admin/cohorts").then(setCohorts).catch(() => undefined); }, [me]);
 
   async function act(agent: Agent, action: "suspend" | "activate" | "deactivate" | "reset" | "unlock") {
-    const reason = window.prompt(`Reason to ${action} ${agent.fullName}:`);
+    const a = { reset: ["Give", "a new password", "New password", ["Forgot password", "New phone"]], unlock: ["Unlock", "", "Unlock", ["Too many wrong passwords"]], suspend: ["Suspend", "", "Suspend", ["Fee not paid", "Asked for a break"]],
+      activate: ["Reactivate", "", "Reactivate", ["Fee paid", "Back from a break"]], deactivate: ["Deactivate", "", "Deactivate", ["Left the programme", "Duplicate account"]] }[action] as [string, string, string, string[]];
+    const reason = await ask({ title: `${a[0]} ${agent.fullName} ${a[1]}`.trim(), confirm: a[2], quick: a[3],
+      hint: action === "suspend" || action === "deactivate" ? "They are signed out and cannot sign in." : undefined });
     if (!reason) return;
     setError(null);
     try {
@@ -58,24 +72,24 @@ export default function AgentsPage() {
 
   return (
     <>
-      <div className="row"><h1>Agents</h1><span className="spacer" />{can(me, "users.create") && <button onClick={() => setShowCreate(!showCreate)}>Add agent</button>}</div>
+      <div className="row"><h1>Agents</h1><span className="spacer" />{can(me, "users.create") && <button onClick={() => setShowCreate(true)}>Add agent</button>}</div>
       <ErrorBox error={error} />
       <CredentialsPanel creds={creds} onClose={() => setCreds([])} />
-      {showCreate && <CreateAgent cohorts={cohorts} onCreated={(c) => { setCreds([c]); setShowCreate(false); load(); }} />}
-      <form className="toolbar" onSubmit={(e) => { e.preventDefault(); setPage(1); load(); }}>
-        <label>Search<input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name, mobile, email or ID" /></label>
-        <label>Status<select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
-          <option value="">All</option>{["Invited", "Active", "Suspended", "Deactivated"].map((s) => <option key={s}>{s}</option>)}
-        </select></label>
-        {cohorts.length > 0 && <label>Cohort<select value={cohortId} onChange={(e) => { setCohortId(e.target.value); setPage(1); }}>
-          <option value="">All</option>{cohorts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select></label>}
-        <button className="secondary">Search</button>
-      </form>
-      <p className="muted">{total} agents · click a row for the full Agent 360 view</p>
+      {showCreate && <Modal wide title="New agent" onClose={() => setShowCreate(false)}><CreateAgent cohorts={cohorts} onCreated={(c) => { setCreds([c]); setShowCreate(false); load(); }} /></Modal>}
+      {dialog}
+      <div className="toolbar">
+        <input type="search" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Name, mobile, email or ID" aria-label="Find an agent" />
+        <select value={status} aria-label="Status" onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
+          <option value="">Any status</option>{["Invited", "Active", "Suspended", "Deactivated"].map((s) => <option key={s}>{s}</option>)}
+        </select>
+        {cohorts.length > 1 && <select value={cohortId} aria-label="Cohort" onChange={(e) => { setCohortId(e.target.value); setPage(1); }}>
+          <option value="">All cohorts</option>{cohorts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>}
+      </div>
+      <p className="muted" style={{ margin: "0 0 8px" }}>{total} {total === 1 ? "agent" : "agents"}</p>
       {open && <Agent360Drawer agentId={open} onClose={() => setOpen(null)} />}
       <table>
-        <thead><tr><th>Name</th><th>Sign-in</th><th>Cohort</th><th>Status</th><th>Language</th><th>Last sign-in</th>{manage && <th>Actions</th>}</tr></thead>
+        <thead><tr><th>Name</th><th>Sign-in</th><th>Cohort</th><th>Status</th><th>Last sign-in</th>{manage && <th />}</tr></thead>
         <tbody>
           {items.map((a) => (
             <tr key={a.id} className="click" onClick={() => setOpen(a.id)}>
@@ -83,26 +97,27 @@ export default function AgentsPage() {
               <td>{a.mobile ?? a.email ?? a.loginId}</td>
               <td>{a.cohortName}</td>
               <td><span className={`badge ${a.status}`}>{a.status}</span>{a.locked && <> <span className="badge Suspended">Locked</span></>}</td>
-              <td>{a.locale}</td>
-              <td>{a.lastLoginAt ? new Date(a.lastLoginAt).toLocaleString("en-IN") : "Never"}</td>
+              
+              <td className="m-hide">{a.lastLoginAt ? when(a.lastLoginAt) : "Never"}</td>
               {manage && (
-                <td className="row" onClick={(e) => e.stopPropagation()}>
-                  {a.status !== "Deactivated" && <button className="secondary small" onClick={() => act(a, "reset")}>Reset password</button>}
-                  {a.locked && <button className="secondary small" onClick={() => act(a, "unlock")}>Unlock</button>}
-                  {(a.status === "Active" || a.status === "Invited") && <button className="secondary small" onClick={() => act(a, "suspend")}>Suspend</button>}
-                  {a.status === "Suspended" && <button className="secondary small" onClick={() => act(a, "activate")}>Reactivate</button>}
-                  {a.status !== "Deactivated" && <button className="secondary small" onClick={() => act(a, "deactivate")}>Deactivate</button>}
+                <td className="corner" onClick={(e) => e.stopPropagation()} style={{ width: 60 }}>
+                  {a.status !== "Deactivated" && <div className="rowmenu">
+                    <button className="secondary small" aria-label={`Actions for ${a.fullName}`} aria-expanded={menu === a.id} onClick={(e) => { e.stopPropagation(); setMenu(menu === a.id ? null : a.id); }}><Icon name="dots" size={18} /></button>
+                    {menu === a.id && <div>
+                      <button onClick={() => act(a, "reset")}>New password</button>
+                      {a.locked && <button onClick={() => act(a, "unlock")}>Unlock</button>}
+                      {(a.status === "Active" || a.status === "Invited") && <button onClick={() => act(a, "suspend")}>Suspend</button>}
+                      {a.status === "Suspended" && <button onClick={() => act(a, "activate")}>Reactivate</button>}
+                      <button onClick={() => act(a, "deactivate")}>Deactivate</button>
+                    </div>}
+                  </div>}
                 </td>
               )}
             </tr>
           ))}
         </tbody>
       </table>
-      <div className="row" style={{ marginTop: 12 }}>
-        <button className="secondary small" disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</button>
-        <span className="muted">Page {page}</span>
-        <button className="secondary small" disabled={page * 50 >= total} onClick={() => setPage(page + 1)}>Next</button>
-      </div>
+      <Pager page={page} pages={Math.ceil(total / 50)} onPage={setPage} />
     </>
   );
 }
@@ -124,8 +139,7 @@ function CreateAgent({ cohorts, onCreated }: { cohorts: Cohort[]; onCreated: (c:
   }
 
   return (
-    <form className="card stack" onSubmit={submit} style={{ marginBottom: 16 }}>
-      <strong>New agent</strong>
+    <form className="stack" onSubmit={submit}>
       <ErrorBox error={error} />
       <div className="grid-2">
         <label>Full name<input required value={form.fullName} onChange={set("fullName")} />{errs.fullName && <span className="field-error">{errs.fullName}</span>}</label>
@@ -137,7 +151,7 @@ function CreateAgent({ cohorts, onCreated }: { cohorts: Cohort[]; onCreated: (c:
         <label>LIC agency code<input value={form.agencyCode} onChange={set("agencyCode")} /></label>
       </div>
       {errs.identifier && <span className="field-error">{errs.identifier}</span>}
-      <div><button>Create and issue temporary password</button></div>
+      <div><button>Create account and password</button></div>
     </form>
   );
 }

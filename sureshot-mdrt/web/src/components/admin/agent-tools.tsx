@@ -21,19 +21,21 @@ const nice = (s: string) => s.replace(/_/g, " ");
  * Everything a coordinator can do for one agent beyond the summary: timeline, goal history and admin-raised reset,
  * development plan, learning profile, practice progress, a personal nudge, emergency leave and access (roles, authenticator reset).
  */
-export function AgentTools({ agentId }: { agentId: string }) {
+export function AgentTools({ agentId, first }: { agentId: string; first: [string, string, React.ReactNode][] }) {
   const me = useAdminMe();
-  const tabs: [string, string][] = [["timeline", "Timeline"]];
+  const tabs: [string, string][] = first.map(([k, l]) => [k, l]);
+  if (can(me, "notify.send")) tabs.push(["nudge", "Send message"]);
+  tabs.push(["timeline", "Timeline"]);
   if (can(me, "goals.view")) tabs.push(["goals", "Goal history"]);
   if (can(me, "reports.view") || can(me, "mentorship.respond")) tabs.push(["plan", "Plan"], ["profile", "Learning profile"]);
   if (can(me, "mentorship.respond")) tabs.push(["practice", "Practice"]);
-  if (can(me, "notify.send")) tabs.push(["nudge", "Nudge"]);
   if (can(me, "leave.approve")) tabs.push(["leave", "Emergency leave"]);
   if (can(me, "roles.manage") || can(me, "users.manage")) tabs.push(["access", "Access"]);
-  const [tab, setTab] = useState("timeline");
+  const [tab, setTab] = useState(first[0][0]);
   return (
     <section className="stack" style={{ gap: 8 }}>
       <Tabs tabs={tabs} value={tab} onChange={setTab} />
+      {first.find(([k]) => k === tab)?.[2]}
       {tab === "timeline" && <Timeline agentId={agentId} />}
       {tab === "goals" && <Goals agentId={agentId} />}
       {tab === "plan" && <PlanEditor agentId={agentId} />}
@@ -176,7 +178,7 @@ function Nudge({ agentId }: { agentId: string }) {
       <ErrorBox error={err} />
       <div className="row"><button className="small" disabled={message.trim().length < 5} onClick={async () => {
         setErr(null); try { await api(`/v1/admin/engagement/agents/${agentId}/poke`, { method: "POST", json: { message } }); setMessage(""); setSent(true); } catch (e) { setErr(e); }
-      }}>Send nudge</button>{sent && <span className="muted">Sent.</span>}</div>
+      }}>Send message</button>{sent && <span className="muted">Sent.</span>}</div>
     </div>
   );
 }

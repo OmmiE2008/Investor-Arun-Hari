@@ -35,7 +35,7 @@ export default function IntelligencePage() {
 
   return (
     <>
-      <div className="row"><h1 style={{ margin: 0 }}>Intelligence</h1><span className="spacer" />
+      <div className="row"><h1 style={{ margin: 0 }}>Alerts and health</h1><span className="spacer" />
         <button className="secondary small" onClick={async () => { setErr(null); try { await api("/v1/admin/intelligence/scan", { method: "POST" }); alerts.reload(); } catch (e) { setErr(e); } }}>Run alert scan now</button></div>
       <Tabs tabs={[["alerts", "Alerts", alerts.data?.length], ["executive", "Programme health"], ["roster", "My agents"], ["segments", "Segments"], ["compare", "Compare"], ["mentors", "Mentor effectiveness"], ["mdrt", "MDRT criteria"]]} value={tab} onChange={setTab} />
       <ErrorBox error={err || alerts.error || exec.error || mentors.error || criteria.error} />

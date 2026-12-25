@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../graphics.dart';
+import 'business.dart';
 import 'devices.dart';
 import 'engage.dart';
 import 'programme.dart';
@@ -27,6 +28,7 @@ class MoreScreen extends StatelessWidget {
           link(Icons.insights_outlined, 'disc.title', red, const DisciplineScreen()),
           link(Icons.list_alt, 'hist.title', gray, const HistoryScreen()),
         ],
+        if (s.on('business_verification')) link(Icons.work_outline, 'plan.business', green, const BusinessScreen()),
         if (s.on('assessment')) link(Icons.explore_outlined, 'assess.title', teal, const AssessmentScreen()),
         if (s.on('achievements')) link(Icons.emoji_events_outlined, 'ach.title', purple, const AchievementsScreen()),
         if (s.on('leave')) link(Icons.beach_access_outlined, 'more.leave', amber, const LeaveScreen()),

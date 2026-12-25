@@ -132,6 +132,8 @@ public static partial class SeedStringsAgent
         ["biz.plan"] = ("Plan name", "प्लान का नाम"),
         ["biz.premium"] = ("First-year premium (₹)", "प्रथम वर्ष प्रीमियम (₹)"),
         ["biz.date"] = ("Date completed", "पूरा होने की तारीख"),
+        ["biz.send"] = ("Send to be checked", "जाँच के लिए भेजें"),
+        ["biz.sent"] = ("Sent. It counts once an admin has checked it.", "भेज दिया। एडमिन की जाँच के बाद यह गिना जाएगा।"),
         ["biz.none"] = ("No policies reported yet.", "अभी कोई पॉलिसी रिपोर्ट नहीं की गई।"),
         ["status.Pending"] = ("Waiting", "प्रतीक्षा में"),
         ["status.Verified"] = ("Verified", "सत्यापित"),

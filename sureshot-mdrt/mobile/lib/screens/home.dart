@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../app_state.dart';
 import '../graphics.dart';
+import 'business.dart';
 import 'mentor.dart';
 import 'programme.dart';
 import 'report.dart';
@@ -43,8 +44,8 @@ class HomeScreen extends StatelessWidget {
           if (started && s.on('daily_execution')) ...[const SizedBox(height: 8), ReportForm(today: d, onSaved: reload)],
           const SizedBox(height: 8),
           IconGrid(items: [
+            if (s.on('business_verification')) IconLink(icon: Icons.note_add_outlined, label: s.t('quick.policy'), color: const Color(0xFF1D7A3A), onTap: () async { if (await addPolicy(context)) await reload(); }),
             if (s.on('daily_execution')) IconLink(icon: Icons.check_circle_outline, label: s.t('quick.tasks'), color: const Color(0xFF2457C5), onTap: () => open(const TasksScreen())),
-            if (s.on('daily_execution')) IconLink(icon: Icons.calendar_month_outlined, label: s.t('more.calendar'), color: const Color(0xFF1D7A3A), onTap: () => open(const CalendarScreen())),
             if (s.on('ai_coach')) IconLink(icon: Icons.auto_awesome_outlined, label: s.t('quick.coach'), color: const Color(0xFF6A3FC9), onTap: () => onTab(2)),
             if (s.on('mentorship')) IconLink(icon: Icons.forum_outlined, label: s.t('quick.mentor'), color: const Color(0xFF0F7A70), onTap: () async {
               final sent = await showModalBottomSheet<bool>(context: context, isScrollControlled: true, builder: (_) => const AskSheet());

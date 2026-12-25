@@ -21,7 +21,7 @@ export default function CommunityAdminPage() {
   const run = async (fn: () => Promise<unknown>, after: () => void) => { setErr(null); try { await fn(); setNote(""); after(); } catch (e) { setErr(e); } };
   return (
     <>
-      <h1>Community</h1>
+      <h1>Posts</h1>
       <p className="muted" style={{ marginTop: 0 }}>Removing something hides it for everyone and tells the author why. Every action is in the audit log.</p>
       <Tabs tabs={[["reports", "Reported", reports.data?.length], ["live", "Live posts"]]} value={tab} onChange={setTab} />
       <input placeholder="Note to the author (used for remove and archive)" value={note} onChange={(e) => setNote(e.target.value)} style={{ maxWidth: 520, marginBottom: 8 }} />

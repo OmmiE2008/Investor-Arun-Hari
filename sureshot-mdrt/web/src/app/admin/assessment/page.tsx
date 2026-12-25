@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ErrorBox } from "@/components/ui";
 import { api } from "@/lib/api";
 import { can, useAdminMe } from "@/components/admin/context";
-import { CohortPicker, day, Tabs, useAdminLoad, when } from "@/components/admin/kit";
+import { useAsk, CohortPicker, day, Tabs, useAdminLoad, when } from "@/components/admin/kit";
 
 const TYPES = ["SingleChoice", "MultipleChoice", "YesNo", "Rating", "Frequency", "Numeric", "ShortText", "LongText", "Knowledge", "Scenario"] as const;
 type QType = (typeof TYPES)[number];
@@ -132,6 +132,7 @@ function AnswersDrawer({ agentId, onClose }: { agentId: string; onClose: () => v
 
 function QuestionBank() {
   const versions = useAdminLoad<Template[]>("/v1/admin/assessment/templates");
+  const [ask, dialog] = useAsk();
   const [draft, setDraft] = useState<Detail | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [section, setSection] = useState(1);
@@ -177,9 +178,9 @@ function QuestionBank() {
   return (
     <>
       <div className="row" style={{ marginBottom: 10 }}>
-        <strong>Draft v{draft.template.version}</strong><span className="muted">{draft.questions.length} questions</span><span className="spacer" />
+        {dialog}<strong>Draft v{draft.template.version}</strong><span className="muted">{draft.questions.length} questions</span><span className="spacer" />
         <button className="secondary small" onClick={() => setDraft(null)}>Back to versions</button>
-        {isDraft && <button className="secondary small" onClick={async () => { if (confirm("Discard this draft?")) { await api(`/v1/admin/assessment/templates/${draft.template.id}`, { method: "DELETE" }); setDraft(null); versions.reload(); } }}>Discard draft</button>}
+        {isDraft && <button className="secondary small" onClick={async () => { if (await ask({ title: "Discard this draft?", confirm: "Discard draft", hint: "Its changes are lost. The live version stays as it is.", noText: true })) { await api(`/v1/admin/assessment/templates/${draft.template.id}`, { method: "DELETE" }); setDraft(null); versions.reload(); } }}>Discard draft</button>}
         {isDraft && <button className="small" onClick={async () => {
           try { await api(`/v1/admin/assessment/templates/${draft.template.id}/publish`, { method: "POST" }); setMsg(`Version ${draft.template.version} is live.`); setDraft(null); versions.reload(); setError(null); }
           catch (e) { setError(e); }

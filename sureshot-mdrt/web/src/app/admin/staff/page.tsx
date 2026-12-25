@@ -4,7 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { ErrorBox, fieldErrors } from "@/components/ui";
 import { api } from "@/lib/api";
 import { Credential, CredentialsPanel } from "@/components/admin/credentials";
-import { useAdminLoad, when } from "@/components/admin/kit";
+import { Modal, Tabs, useAdminLoad, when } from "@/components/admin/kit";
 
 type UserRole = { id: string; roleCode: string; roleName: string; scope: string; cohortId?: string };
 type Staff = { id: string; name: string; email?: string; mobile?: string; status: string; mfaEnabled: boolean; lastLoginAt?: string; roles: UserRole[]; assignedAgents: number };
@@ -19,6 +19,8 @@ export default function StaffPage() {
   const [form, setForm] = useState({ fullName: "", email: "", mobile: "", loginId: "", roleCode: "admin", scope: "All", cohortId: "" });
   const [error, setError] = useState<unknown>(null);
   const [creds, setCreds] = useState<Credential[]>([]);
+  const [tab, setTab] = useState("staff");
+  const [adding, setAdding] = useState(false);
   const errs = fieldErrors(error);
 
   useEffect(() => {
@@ -36,6 +38,7 @@ export default function StaffPage() {
         ...form, email: form.email || null, mobile: form.mobile || null, loginId: form.loginId || null, cohortId: form.scope === "Cohort" ? form.cohortId : null,
       } });
       setCreds([c]);
+      setAdding(false);
       setForm({ ...form, fullName: "", email: "", mobile: "", loginId: "" });
     } catch (err) {
       setError(err);
@@ -44,12 +47,10 @@ export default function StaffPage() {
 
   return (
     <>
-      <h1>Staff and roles</h1>
-      <p className="muted">Create admins, partner admins and mentors. Roles that can approve, configure or export require an authenticator app at every sign-in. Role changes on existing accounts need your current authenticator code.</p>
-      <ErrorBox error={error} />
+      <div className="row"><h1>Staff and roles</h1><span className="spacer" /><button onClick={() => { setError(null); setAdding(true); }}>Add staff</button></div>
       <CredentialsPanel creds={creds} onClose={() => setCreds([])} />
-      <form className="card stack" onSubmit={submit}>
-        <strong>New staff account</strong>
+      {adding && <Modal wide title="New staff account" onClose={() => setAdding(false)}><form className="stack" onSubmit={submit}>
+        <ErrorBox error={error} />
         <div className="grid-2">
           <label>Full name<input required value={form.fullName} onChange={set("fullName")} />{errs.fullName && <span className="field-error">{errs.fullName}</span>}</label>
           <label>Email<input value={form.email} onChange={set("email")} />{errs.email && <span className="field-error">{errs.email}</span>}</label>
@@ -62,10 +63,11 @@ export default function StaffPage() {
           {form.scope === "Cohort" && <label>Cohort<select required value={form.cohortId} onChange={set("cohortId")}><option value="">Choose…</option>{cohorts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
         </div>
         {errs.identifier && <span className="field-error">{errs.identifier}</span>}
-        <div><button>Create and issue temporary password</button></div>
-      </form>
-      <StaffList roles={roles} cohorts={cohorts} />
-      <RoleMatrix roles={roles} reload={() => api<Role[]>("/v1/admin/roles").then(setRoles).catch(setError)} />
+        <div><button>Create account and password</button></div>
+      </form></Modal>}
+      <Tabs tabs={[["staff", "People"], ["roles", "Roles"]]} value={tab} onChange={setTab} />
+      {tab === "staff" && <StaffList roles={roles} cohorts={cohorts} />}
+      {tab === "roles" && <RoleMatrix roles={roles} reload={() => api<Role[]>("/v1/admin/roles").then(setRoles).catch(setError)} />}
     </>
   );
 }
@@ -85,9 +87,8 @@ function StaffList({ roles, cohorts }: { roles: Role[]; cohorts: Cohort[] }) {
   const run = async (fn: () => Promise<unknown>, ok: string) => { setErr(null); setMsg(""); try { await fn(); setMsg(ok); reload(); } catch (e) { setErr(e); } };
   return (
     <>
-      <h2>Staff</h2>
       <ErrorBox error={error} />
-      <table><thead><tr><th>Name</th><th>Roles</th><th>Assigned agents</th><th>Authenticator</th><th>Last sign-in</th></tr></thead>
+      <table className="boxed"><thead><tr><th>Name</th><th>Roles</th><th>Assigned agents</th><th>Authenticator</th><th>Last sign-in</th></tr></thead>
         <tbody>{(data ?? []).map((u) => (
           <tr key={u.id} className="click" onClick={() => { setOpen(open === u.id ? null : u.id); setMsg(""); setErr(null); }}>
             <td><strong>{u.name}</strong><div className="muted">{u.email ?? u.mobile}{u.status !== "Active" ? ` · ${u.status}` : ""}</div></td>
@@ -99,8 +100,7 @@ function StaffList({ roles, cohorts }: { roles: Role[]; cohorts: Cohort[] }) {
         const u = data?.find((x) => x.id === open);
         if (!u) return null;
         return (
-          <div className="card stack" style={{ marginTop: 10, maxWidth: 820 }}>
-            <div className="row"><strong>{u.name}</strong><span className="spacer" /><button className="secondary small" onClick={() => setOpen(null)}>Close</button></div>
+          <Modal wide title={u.name} onClose={() => setOpen(null)}>
             <div className="grid-2">
               <label>Your authenticator code<input inputMode="numeric" placeholder="6 digits" value={mfa} onChange={(e) => setMfa(e.target.value)} /></label>
               <label>Reason (recorded)<input value={reason} onChange={(e) => setReason(e.target.value)} /></label>
@@ -125,7 +125,7 @@ function StaffList({ roles, cohorts }: { roles: Role[]; cohorts: Cohort[] }) {
             <div className="row"><button className="secondary small" disabled={reason.trim().length < 3} onClick={() => run(() => api(`/v1/admin/users/${u.id}/reset-mfa`, { method: "POST", json: { reason } }), "Authenticator reset. They set it up again at next sign-in.")}>Reset authenticator</button>
               {msg && <span className="muted">{msg}</span>}</div>
             <ErrorBox error={err} />
-          </div>
+          </Modal>
         );
       })()}
     </>
@@ -148,9 +148,9 @@ function RoleMatrix({ roles, reload }: { roles: Role[]; reload: () => void }) {
   };
   return (
     <>
-      <div className="row" style={{ marginTop: 18 }}><h2 style={{ margin: 0 }}>Roles</h2><button className="small" onClick={() => setEd({ code: "", name: "", description: "", requiresMfa: true, permissions: [] })}>New role</button></div>
+      <div className="row" style={{ margin: "0 0 10px" }}><span className="muted">Roles that approve, set up or download always need an authenticator app.</span><span className="spacer" /><button className="small" onClick={() => setEd({ code: "", name: "", description: "", requiresMfa: true, permissions: [] })}>New role</button></div>
       {ed && (
-        <div className="card stack" style={{ maxWidth: 900, margin: "10px 0" }}>
+        <Modal wide title={ed.id ? ed.name : "New role"} onClose={() => setEd(null)}>
           <div className="grid-2">
             <label>Code<input value={ed.code} disabled={!!ed.id} onChange={(e) => setEd({ ...ed, code: e.target.value })} placeholder="regional_lead" /></label>
             <label>Name<input value={ed.name} onChange={(e) => setEd({ ...ed, name: e.target.value })} /></label>
@@ -165,12 +165,12 @@ function RoleMatrix({ roles, reload }: { roles: Role[]; reload: () => void }) {
           <label>Your authenticator code<input inputMode="numeric" value={mfa} onChange={(e) => setMfa(e.target.value)} style={{ maxWidth: 160 }} /></label>
           <ErrorBox error={err} />
           <div className="row"><button onClick={save} disabled={!ed.code.trim() || !ed.name.trim()}>Save role</button><button className="secondary" onClick={() => setEd(null)}>Cancel</button></div>
-        </div>
+        </Modal>
       )}
-      <table>
+      <table className="boxed">
         <thead><tr><th>Role</th><th>Authenticator</th><th>Permissions</th><th /></tr></thead>
         <tbody>{roles.map((r) => (
-          <tr key={r.id}><td><strong>{r.name}</strong><div className="muted">{r.description}</div></td><td>{r.requiresMfa ? "Required" : "If sensitive permissions"}</td><td>{r.permissions.join(", ") || "Own data only"}</td>
+          <tr key={r.id}><td><strong>{r.name}</strong><div className="muted">{r.description}</div></td><td>{r.requiresMfa ? "Required" : "If sensitive permissions"}</td><td>{r.permissions.map((p) => p.replace(/[._]/g, " ")).join(", ") || "Own data only"}</td>
             <td>{r.code !== "super_admin" && <button className="secondary small" onClick={() => setEd({ ...r, permissions: [...r.permissions] })}>Edit</button>}</td></tr>
         ))}</tbody>
       </table>

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ErrorBox } from "@/components/ui";
 import { api } from "@/lib/api";
 import { can, useAdminMe } from "@/components/admin/context";
-import { CohortPicker, day, Decide, Tabs, useAdminLoad, when } from "@/components/admin/kit";
+import { CohortPicker, day, Decide, Tabs, useAdminLoad, when, words } from "@/components/admin/kit";
 
 type Section = "Morning" | "Afternoon" | "Evening";
 type TType = "Checkbox" | "Numeric" | "Duration" | "Notes" | "Evidence";
@@ -52,7 +52,7 @@ function Tasks() {
   };
   return (
     <>
-      <p className="muted" style={{ marginTop: 0 }}>Weights decide the discipline score: earned ÷ possible. Tasks linked to an activity (calls, meetings…) take the number the agent reports. Changes apply from tomorrow and never rewrite past days.</p>
+      <p className="muted" style={{ marginTop: 0 }}>The weight of a task is its share of the discipline score. Changes start tomorrow; past days stay as they are.</p>
       <div className="row" style={{ marginBottom: 10 }}>
         <CohortPicker value={cohort} onChange={setCohort} allLabel="Every cohort" />
         <button className="small" onClick={() => setEd({ ...blank(), cohortId: cohort || null })}>Add task</button>
@@ -92,14 +92,14 @@ function Tasks() {
           <div className="row"><button onClick={save} disabled={!ed.code.trim() || !ed.title.trim()}>Save</button><button className="secondary" onClick={() => setEd(null)}>Cancel</button></div>
         </div>
       )}
-      <table>
+      <table className="four">
         <thead><tr><th>Task</th><th>Section</th><th>Type</th><th>Repeats</th><th>Target</th><th>Weight</th><th>Due</th><th>Active</th></tr></thead>
         <tbody>{(data ?? []).map((t) => (
           <tr key={t.id} className="click" onClick={() => setEd({ ...t })}>
-            <td><strong>{t.title}</strong><div className="muted">{t.code}{t.cohortId ? "" : " · every cohort"}{t.activityCode ? ` · from ${t.activityCode}` : ""}</div></td>
-            <td>{t.section}</td><td>{t.type}{t.evidenceRequired ? " · evidence" : ""}</td>
-            <td>{t.frequency}{t.frequency === "Weekly" && t.days.length ? ` (${t.days.map((d) => DAYS[d - 1]).join(", ")})` : ""}{t.frequency === "Monthly" && t.dayOfMonth ? ` (day ${t.dayOfMonth})` : ""}</td>
-            <td>{t.target ?? "goal"}{t.unit ? ` ${t.unit}` : ""}</td><td>{t.weight}</td><td>{t.dueTime?.slice(0, 5) ?? "–"}</td><td>{t.isActive ? "Yes" : "No"}</td>
+            <td><strong>{t.title}</strong><div className="muted" title={t.code}>{[t.cohortId && "One cohort only", t.activityCode && `Filled from ${words(t.activityCode).toLowerCase()} in the report`].filter(Boolean).join(". ")}</div></td>
+            <td>{t.section}</td><td className="m-hide">{t.type}{t.evidenceRequired ? ", with proof" : ""}</td>
+            <td className="m-hide">{t.frequency}{t.frequency === "Weekly" && t.days.length ? ` (${t.days.map((d) => DAYS[d - 1]).join(", ")})` : ""}{t.frequency === "Monthly" && t.dayOfMonth ? ` (day ${t.dayOfMonth})` : ""}</td>
+            <td>{t.target ?? "goal"}{t.unit ? ` ${t.unit}` : ""}</td><td>{t.weight}</td><td>{t.dueTime?.slice(0, 5) ?? "–"}</td><td className={t.isActive ? "m-hide" : ""}>{t.isActive ? "Yes" : "No"}</td>
           </tr>
         ))}</tbody>
       </table>

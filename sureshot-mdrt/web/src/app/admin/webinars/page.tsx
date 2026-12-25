@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ErrorBox } from "@/components/ui";
 import { api } from "@/lib/api";
-import { CohortPicker, Tabs, useAdminLoad, when } from "@/components/admin/kit";
+import { useAsk, CohortPicker, Tabs, useAdminLoad, when } from "@/components/admin/kit";
 
 type Card = { id: string; title: string; kind: string; trainer: string; startsAt: string; endsAt: string; status: string; mandatory: boolean; capacity?: number; registered: number };
 type Row = { card: Card; attended: number; averageRating?: number; joinUrl?: string };
@@ -20,12 +20,13 @@ export default function WebinarsAdminPage() {
   const [recording, setRecording] = useState("");
   const [cohort, setCohort] = useState("");
   const [f, setF] = useState({ title: "", description: "", kind: "Weekly", trainer: "", startsAt: "", minutes: 60, joinUrl: "", capacity: "", mandatory: false, registrationRequired: true, repeatWeeks: 0 });
+  const [ask, dialog] = useAsk();
   const [err, setErr] = useState<unknown>(null);
   const run = async (fn: () => Promise<unknown>) => { setErr(null); try { await fn(); list.reload(); regs.reload(); } catch (e) { setErr(e); } };
 
   return (
     <>
-      <h1>Webinars</h1>
+      <h1>Webinars</h1>{dialog}
       <Tabs tabs={[["list", "Sessions"], ["new", "Schedule a session"]]} value={tab} onChange={setTab} />
       <ErrorBox error={err || list.error || regs.error} />
       {tab === "list" && (
@@ -51,7 +52,7 @@ export default function WebinarsAdminPage() {
                 <button className="small" onClick={() => run(() => api(`/v1/admin/webinars/${open}/recording`, { method: "POST", json: { recordingUrl: recording } }))}>Save</button></div>
               <div className="row">
                 <button className="small" onClick={() => run(() => api(`/v1/admin/webinars/${open}/complete`, { method: "POST" }))}>Mark completed</button>
-                <button className="secondary small" onClick={() => { const why = prompt("Reason for cancelling (sent to registrants)"); if (why) run(() => api(`/v1/admin/webinars/${open}/cancel`, { method: "POST", json: { reason: why } })); }}>Cancel session</button>
+                <button className="secondary small" onClick={async () => { const why = await ask({ title: "Cancel this session?", confirm: "Cancel session", hint: "Everyone registered gets this reason.", quick: ["Trainer is not available", "Moved to another date"] }); if (why) run(() => api(`/v1/admin/webinars/${open}/cancel`, { method: "POST", json: { reason: why } })); }}>Cancel session</button>
               </div>
             </div>
           )}

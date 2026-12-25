@@ -10,6 +10,7 @@ import '../graphics.dart';
 /// Daily execution, goals, the assessment, the calendar and leave on mobile. Same API and rules as the web app.
 
 String isoDate(DateTime d) => '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
 /// ₹6,00,000: Indian digit grouping.
 String rupees(num n) {
   final d = n.round().toString();

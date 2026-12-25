@@ -797,5 +797,7 @@
   "quick.tasks": "Tasks",
   "quick.coach": "Ask coach",
   "quick.mentor": "Ask mentor",
-  "ach.earned_of": "{n} of {total} earned"
+  "ach.earned_of": "{n} of {total} earned",
+  "biz.send": "Send to be checked",
+  "biz.sent": "Sent. It counts once an admin has checked it."
 }

@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ErrorBox } from "@/components/ui";
 import { api, openFile } from "@/lib/api";
 import { Agent360Drawer } from "@/components/admin/agent360";
-import { Tabs, useAdminLoad, when } from "@/components/admin/kit";
+import { Icon } from "@/components/icons";
+import { Clear, Tabs, useAdminLoad, when, words } from "@/components/admin/kit";
 
 type Msg = { id: string; authorName: string; fromAgent: boolean; body: string; at: string; internal?: boolean; fileIds?: string[] };
 type Mentor = { userId: string; name: string; expertise: string[]; languages: string[]; maxOpenQueries: number; available: boolean; openQueries: number };
@@ -24,16 +25,18 @@ export default function MentoringPage() {
   const [agent, setAgent] = useState<string | null>(null);
   const [fresh, setFresh] = useState<Query | null>(null);
   const open = (fresh?.id === sel ? fresh : null) ?? (inbox.data ?? []).find((q) => q.id === sel) ?? null;
+  // With room for both, the first question opens by itself. On a phone the list comes first.
+  useEffect(() => { if (!sel && inbox.data?.length && window.matchMedia("(min-width: 901px)").matches) setSel(inbox.data[0].id); }, [sel, inbox.data]);
   // After a reply the question may leave the current filter, so keep showing its latest version.
   const refreshOpen = async (id: string) => { setFresh(await api<Query>(`/v1/admin/mentor/queries/${id}`)); inbox.reload(); };
 
   return (
     <>
-      <h1>Mentoring</h1>
-      <Tabs tabs={[["inbox", "Questions", status === "Open" ? inbox.data?.length : undefined], ["slots", "My call slots"], ["mentors", "Mentors"]]} value={tab} onChange={setTab} />
+      <h1>Questions</h1>
+      <Tabs tabs={[["inbox", "Inbox", status === "Open" ? inbox.data?.length : undefined], ["slots", "My call slots"], ["mentors", "Mentors"]]} value={tab} onChange={setTab} />
       {tab === "inbox" && (
-        <div className="split" style={{ gridTemplateColumns: "340px 1fr" }}>
-          <div>
+        <div className={`split inbox ${open ? "reading" : ""}`}>
+          <div className="inbox-list">
             <select value={status} onChange={(e) => { setStatus(e.target.value); setSel(null); }} style={{ marginBottom: 8 }} aria-label="Status">
               <option value="Open">Waiting for us</option><option value="Answered">Awaiting agent</option><option value="Resolved">Resolved</option><option value="Closed">Closed</option><option value="">All</option>
             </select>
@@ -41,12 +44,12 @@ export default function MentoringPage() {
             {(inbox.data ?? []).map((q) => (
               <button key={q.id} className={`qrow ${sel === q.id ? "on" : ""}`} style={{ display: "block", width: "100%", textAlign: "left", color: "inherit", borderColor: sel === q.id ? "var(--brand)" : undefined }} onClick={() => setSel(q.id)}>
                 <strong>{q.subject}</strong>
-                <div className="meta"><span>{q.ticket}</span><span>{q.agentName}</span><span>{q.category}</span><span>{q.priority}</span>{q.overdue && <span className="badge Rejected">Overdue</span>}</div>
+                <div className="meta"><span>{q.agentName}</span><span>{words(q.category)}</span>{(q.priority === "High" || q.priority === "Urgent") && <span className="badge Pending">{q.priority}</span>}{q.overdue && <span className="badge Rejected">Overdue</span>}</div>
               </button>
             ))}
-            {inbox.data?.length === 0 && <p className="muted">Nothing here.</p>}
+            {inbox.data?.length === 0 && <Clear>{status === "Open" ? "No questions are waiting." : "No questions here."}</Clear>}
           </div>
-          {open ? <Thread q={open} onAgent={() => setAgent(open.agentId)} onDone={() => refreshOpen(open.id)} /> : <p className="muted">Pick a question to read and reply.</p>}
+          {open && <div className="inbox-open"><button className="secondary small inbox-back" onClick={() => setSel(null)}><Icon name="back" size={16} />All questions</button><Thread key={open.id} q={open} onAgent={() => setAgent(open.agentId)} onDone={() => refreshOpen(open.id)} /></div>}
         </div>
       )}
       {tab === "mentors" && <Mentors />}
@@ -72,7 +75,8 @@ function Thread({ q, onAgent, onDone }: { q: Query; onAgent: () => void; onDone:
   return (
     <div className="card">
       <div className="row"><strong style={{ fontSize: "1.1rem" }}>{q.subject}</strong><span className="spacer" /><span className={`badge ${q.overdue ? "Rejected" : q.status === "Answered" || q.status === "Resolved" || q.status === "Closed" ? "Active" : "Pending"}`}>{STATUS_LABEL[q.status] ?? q.status}</span></div>
-      <div className="muted" style={{ fontSize: "0.85rem" }}><button className="secondary small" style={{ border: "none", padding: 0, background: "none", fontWeight: 700 }} onClick={onAgent}>{q.agentName}</button> · {q.ticket} · {q.category} · asked {when(q.createdAt)}{q.assignedName ? ` · with ${q.assignedName}` : ""}{q.escalationLevel ? ` · escalated (level ${q.escalationLevel})` : ""}</div>
+      <div className="muted" style={{ fontSize: "0.85rem" }}><button className="linklike" onClick={onAgent}>{q.agentName}</button> · {q.ticket} · {words(q.category)} · asked {when(q.createdAt)}{q.assignedName ? ` · with ${q.assignedName}` : ""}{q.escalationLevel ? ` · escalated (level ${q.escalationLevel})` : ""}</div>
+      <details className="fold"><summary>Priority and mentor</summary>
       <div className="row" style={{ gap: 6, margin: "6px 0" }}>
         <span className="muted" style={{ fontSize: "0.85rem" }}>Priority</span>
         <select value={q.priority} onChange={async (e) => { try { await api(`/v1/admin/mentor/queries/${q.id}/priority`, { method: "POST", json: { priority: e.target.value } }); onDone(); } catch (x) { setErr(x); } }}>
@@ -91,9 +95,10 @@ function Thread({ q, onAgent, onDone }: { q: Query; onAgent: () => void; onDone:
           <button className="secondary small" disabled={!assignTo} onClick={async () => { try { await api(`/v1/admin/mentor/queries/${q.id}/assign`, { method: "POST", json: { mentorId: assignTo, reason: assignWhy || null } }); setAssignTo(""); setAssignWhy(""); onDone(); } catch (x) { setErr(x); } }}>Assign</button>
         </div>
       )}
+      </details>
       <div className="thread">
         {q.messages.map((m) => <div key={m.id} className={`msg ${m.fromAgent ? "" : "staff"}`} style={m.internal ? { opacity: 0.75, borderStyle: "dashed" } : undefined}><small>{m.authorName} · {when(m.at)}{m.internal ? " · internal note" : ""}</small><span style={{ whiteSpace: "pre-wrap" }}>{m.body}</span>
-          {(m.fileIds ?? []).map((f, i) => <button key={f} className="secondary small" style={{ marginTop: 4 }} onClick={() => openFile(f).catch(setErr)}>📎 Attachment {i + 1}</button>)}</div>)}
+          {(m.fileIds ?? []).map((f, i) => <button key={f} className="secondary small" style={{ marginTop: 4 }} onClick={() => openFile(f).catch(setErr)}>Attachment {i + 1}</button>)}</div>)}
       </div>
       {q.status !== "Closed" && q.status !== "Resolved" && (
         <div className="stack" style={{ gap: 6 }}>

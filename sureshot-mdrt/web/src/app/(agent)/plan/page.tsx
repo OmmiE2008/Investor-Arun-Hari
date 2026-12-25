@@ -269,7 +269,7 @@ function BusinessTab({ startAdding }: { startAdding: boolean }) {
           ))}
         </div>
       )}
-      {adding && <AddPolicy onClose={() => setAdding(false)} onSaved={() => { setAdding(false); toast(t("common.saved")); list.reload(); today.reload(); }} />}
+      {adding && <AddPolicy onClose={() => setAdding(false)} onSaved={() => { setAdding(false); toast(t("biz.sent")); list.reload(); today.reload(); }} />}
     </div>
   );
 }
@@ -293,7 +293,7 @@ function AddPolicy({ onClose, onSaved }: { onClose: () => void; onSaved: () => v
       <button onClick={async () => {
         try { await api("/v1/business", { method: "POST", json: { ...f, firstYearPremium: Number(f.firstYearPremium.replace(/[^0-9.]/g, "")) } }); onSaved(); }
         catch (e) { setError(e); }
-      }}>{t("common.save")}</button>
+      }}>{t("biz.send")}</button>
     </Sheet>
   );
 }

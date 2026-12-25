@@ -15,7 +15,7 @@ export default function PracticeReviewPage() {
   const detail = useAdminLoad<Detail>(open ? `/v1/admin/practice/sessions/${open}` : null);
   return (
     <>
-      <h1>Role-play practice</h1>
+      <h1>Sales practice</h1>
       <p className="muted" style={{ marginTop: 0 }}>Practice conversations with simulated customers. Use the transcripts in coaching; ethics flags show where an agent overpromised or pressured.</p>
       <ErrorBox error={list.error || detail.error} />
       <div className="row" style={{ alignItems: "flex-start", gap: 16 }}>

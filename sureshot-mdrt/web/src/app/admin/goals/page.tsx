@@ -5,7 +5,7 @@ import { ErrorBox } from "@/components/ui";
 import { api } from "@/lib/api";
 import { can, useAdminMe } from "@/components/admin/context";
 import { Agent360Drawer } from "@/components/admin/agent360";
-import { CohortPicker, day, Tabs, useAdminLoad } from "@/components/admin/kit";
+import { CohortPicker, day, Tabs, useAdminLoad, words } from "@/components/admin/kit";
 
 type Row = { agentId: string; agentName: string; cohortName?: string; version?: number; lockedAt?: string; values?: Record<string, number>; pendingReset: boolean };
 type Metric = { id: string; cohortId?: string; code: string; name: string; nameI18n: Record<string, string>; unit: string; kind: "Outcome" | "Activity"; period: "Annual" | "Weekly" | "Daily";
@@ -35,10 +35,10 @@ export default function GoalsPage() {
           <ErrorBox error={reg.error} />
           <div style={{ overflowX: "auto" }}>
             <table>
-              <thead><tr><th>Agent</th><th>Cohort</th><th>Version</th><th>Locked</th>{codes.map((c) => <th key={c}>{c.replace(/_/g, " ")}</th>)}<th /></tr></thead>
+              <thead><tr><th>Agent</th><th>Cohort</th><th>Version</th><th>Locked</th>{codes.map((c) => <th key={c}>{words(c)}</th>)}<th /></tr></thead>
               <tbody>{(reg.data ?? []).map((r) => (
                 <tr key={r.agentId} className="click" onClick={() => setOpen(r.agentId)}>
-                  <td><strong>{r.agentName}</strong></td><td>{r.cohortName}</td><td>{r.version ? `v${r.version}` : <span className="badge Pending">Not set</span>}</td><td>{day(r.lockedAt)}</td>
+                  <td><strong>{r.agentName}</strong></td><td className="m-hide">{r.cohortName}</td><td>{r.version ? `v${r.version}` : <span className="badge Pending">Not set</span>}</td><td className="m-hide">{day(r.lockedAt)}</td>
                   {codes.map((c) => <td key={c}>{r.values?.[c]?.toLocaleString("en-IN") ?? "–"}</td>)}
                   <td>{r.pendingReset && <span className="badge Pending">Reset asked</span>}</td>
                 </tr>
