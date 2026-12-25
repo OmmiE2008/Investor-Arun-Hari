@@ -27,7 +27,8 @@ class SureshotApp extends StatelessWidget {
           return MaterialApp(
             title: 'SURESHOT MDRT',
             debugShowCheckedModeBanner: false,
-            theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: seed, primary: seed), useMaterial3: true),
+            theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: seed, primary: seed), useMaterial3: true,
+              cardTheme: CardThemeData(color: Colors.white, elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: Color(0xFFDCDCD8))))),
             builder: (context, child) => Directionality(
               textDirection: (state.strings?.isRtl ?? false) ? TextDirection.rtl : TextDirection.ltr,
               child: child!,

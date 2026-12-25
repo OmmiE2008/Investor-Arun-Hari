@@ -1,11 +1,23 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../app_state.dart';
+import '../graphics.dart';
 
 /// Daily execution, goals, the assessment, the calendar and leave on mobile. Same API and rules as the web app.
 
 String isoDate(DateTime d) => '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+/// ₹6,00,000: Indian digit grouping.
+String rupees(num n) {
+  final d = n.round().toString();
+  if (d.length <= 3) return '₹$d';
+  final head = d.substring(0, d.length - 3).replaceAllMapped(RegExp(r'\B(?=(\d{2})+$)'), (_) => ',');
+  return '₹$head,${d.substring(d.length - 3)}';
+}
+
 String shortDate(String iso) {
   final d = DateTime.parse(iso.length == 10 ? '${iso}T00:00:00' : iso).toLocal();
   const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -186,20 +198,38 @@ class DisciplineScreen extends StatelessWidget {
       body: Loader<Map<String, dynamic>>(
         load: () async => Map<String, dynamic>.from(await s.api.get('/v1/daily/discipline') as Map),
         builder: (context, d, reload) {
-          Widget tile(String label, Object? v) => Expanded(child: Card(child: Padding(padding: const EdgeInsets.all(10), child: Column(children: [
-                Text(label, style: Theme.of(context).textTheme.bodySmall),
-                Text(v == null ? '–' : '$v', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-              ]))));
-          final missed = ((d['missedTasks'] as List?) ?? const []).cast<Map>();
+          final missed = <String, List<Map>>{};
+          for (final m in ((d['missedTasks'] as List?) ?? const []).cast<Map>()) {
+            (missed[m['title'] as String] ??= []).add(m);
+          }
+          // The same task is often missed on several days, so say it once with the count, worst first.
+          final worst = missed.entries.toList()..sort((a, b) => b.value.length.compareTo(a.value.length));
+          Widget dial(String key, num? v) => Expanded(child: Column(children: [
+                RingChart(label: s.t(key), center: v == null ? '–' : '$v', size: 68, stroke: 7, fontSize: 16, textColor: Colors.black87, track: const Color(0xFFE9E6E4),
+                    rings: [(percent: (v ?? 0).toDouble(), color: (v ?? 0) >= 80 ? const Color(0xFF1D7A3A) : (v ?? 0) >= 50 ? const Color(0xFFD98200) : const Color(0xFFC8102E))]),
+                const SizedBox(height: 6),
+                Text(s.t(key), textAlign: TextAlign.center, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+              ]));
+          Widget count(String key, Object? n, Color c) => Text(s.t(key, {'n': n}), style: TextStyle(fontWeight: FontWeight.w700, color: c));
+          Widget part(Object? n, Color c) => Expanded(flex: ((n as num?) ?? 0).toInt(), child: Container(height: 14, color: c));
+          const ok = Color(0xFF1D7A3A), late = Color(0xFFD98200), bad = Color(0xFFC8102E);
           return ListView(padding: const EdgeInsets.all(12), children: [
-            Row(children: [tile(s.t('disc.today'), d['today']), tile(s.t('disc.week'), d['week']), tile(s.t('disc.month'), d['month'])]),
-            Row(children: [tile(s.t('disc.overall'), d['score']), tile(s.t('disc.streak'), d['streak']), tile(s.t('disc.trend'), d['trend'])]),
-            Card(child: ListTile(
-              title: Text('${s.t('disc.on_time')} ${d['onTime']} · ${s.t('disc.late')} ${d['late']} · ${s.t('disc.missed')} ${d['missed']}'),
-              subtitle: Text('${s.t('disc.earned')} ${d['earned']} / ${d['possible']}'),
-            )),
-            if (missed.isNotEmpty) Padding(padding: const EdgeInsets.all(8), child: Text(s.t('disc.missed_tasks'), style: const TextStyle(fontWeight: FontWeight.bold))),
-            for (final m in missed.take(30)) ListTile(dense: true, title: Text(m['title'] as String), subtitle: Text(shortDate(m['date'] as String)), trailing: Text('${m['weight']}')),
+            Card(child: Padding(padding: const EdgeInsets.all(12), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              dial('disc.today', d['today'] as num?), dial('disc.week', d['week'] as num?), dial('disc.month', d['month'] as num?), dial('disc.overall', d['score'] as num?),
+            ]))),
+            Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [const Icon(Icons.local_fire_department_outlined, size: 20), const SizedBox(width: 6), Text(s.t('disc.streak', {'n': d['streak']}), style: const TextStyle(fontWeight: FontWeight.w800))]),
+              const SizedBox(height: 10),
+              ClipRRect(borderRadius: BorderRadius.circular(7), child: Row(children: [for (final (n, c) in [(d['onTime'], ok), (d['late'], late), (d['missed'], bad)]) if (((n as num?) ?? 0) > 0) part(n, c)])),
+              const SizedBox(height: 6),
+              Wrap(alignment: WrapAlignment.spaceBetween, spacing: 12, children: [count('disc.on_time', d['onTime'], ok), count('disc.late', d['late'], const Color(0xFFA15C00)), count('disc.missed', d['missed'], bad)]),
+            ]))),
+            Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(s.t('disc.missed_tasks'), style: const TextStyle(fontWeight: FontWeight.w800)),
+              if (worst.isEmpty) Text(s.t('disc.no_missed')),
+              for (final e in worst.take(7)) Padding(padding: const EdgeInsets.only(top: 8), child: Row(children: [Expanded(child: Text(e.key)), Text(e.value.length == 1 ? shortDate(e.value.first['date'] as String) : s.t('disc.times', {'n': e.value.length}), style: const TextStyle(fontWeight: FontWeight.bold))])),
+            ]))),
+            Card(child: ExpansionTile(shape: const Border(), title: Text(s.t('disc.how')), childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12), children: [Text(s.t('disc.formula')), const SizedBox(height: 6), Text(s.t('disc.units', {'earned': d['earned'], 'possible': d['possible']}))])),
           ]);
         },
       ),
@@ -407,20 +437,43 @@ class LeaveScreen extends StatelessWidget {
 // ---------------------------------------------------------------- Goals (A13, A14)
 
 class GoalsScreen extends StatelessWidget {
-  const GoalsScreen({super.key});
+  const GoalsScreen({super.key, this.embedded = false});
+
+  /// True inside the My plan tab, which already has a title bar.
+  final bool embedded;
 
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    return Scaffold(
-      appBar: AppBar(title: Text(s.t('goals.title'))),
-      body: Loader<Map<String, dynamic>>(
-        load: () async => Map<String, dynamic>.from(await s.api.get('/v1/goals') as Map),
-        builder: (context, g, reload) => g['current'] == null ? _GoalForm(goals: g, reload: reload) : _LockedGoals(goals: g, reload: reload),
-      ),
+    final body = Loader<Map<String, dynamic>>(
+      load: () async => Map<String, dynamic>.from(await s.api.get('/v1/goals') as Map),
+      builder: (context, g, reload) => g['current'] == null ? _GoalForm(goals: g, reload: reload) : _LockedGoals(goals: g, reload: reload),
     );
+    return embedded ? body : Scaffold(appBar: AppBar(title: Text(s.t('goals.title'))), body: body);
   }
 }
+
+/// Same formula as the API planner: target / average premium / close rate / meeting-to-presentation / contact rate.
+Map<String, num> planGoals(num target, num average, num close, num presentation, num contact) {
+  final policies = (target / math.max(1, average)).ceil();
+  final presentations = (policies / math.max(0.01, close)).ceil();
+  final meetings = (presentations / math.max(0.01, presentation)).ceil();
+  final prospects = (meetings / math.max(0.01, contact)).ceil();
+  return {'annual_fyp': target, 'annual_policies': policies, 'weekly_presentations': (presentations / 48).ceil(), 'weekly_meetings': (meetings / 48).ceil(), 'daily_prospects': (prospects / 288).ceil()};
+}
+
+/// The yearly path from new names to closed policies.
+Widget goalFunnel(AppState s, Map v) {
+  num n(String k) => (v[k] as num?) ?? 0;
+  return Funnel(steps: [
+    (code: 'prospects', label: s.t('act.prospects'), value: s.t('rate.day', {'n': n('daily_prospects')}), yearly: n('daily_prospects') * 288),
+    (code: 'meetings', label: s.t('act.meetings'), value: s.t('rate.week', {'n': n('weekly_meetings')}), yearly: n('weekly_meetings') * 48),
+    (code: 'presentations', label: s.t('act.presentations'), value: s.t('rate.week', {'n': n('weekly_presentations')}), yearly: n('weekly_presentations') * 48),
+    (code: 'policies', label: s.t('rate.policies'), value: s.t('rate.year', {'n': n('annual_policies')}), yearly: n('annual_policies')),
+  ]);
+}
+
+const _inFunnel = {'annual_fyp', 'annual_policies', 'weekly_presentations', 'weekly_meetings', 'daily_prospects'};
 
 String metricName(Map m, String locale) => ((m['nameI18n'] as Map?)?[locale] ?? m['name']) as String;
 
@@ -433,35 +486,79 @@ class _GoalForm extends StatefulWidget {
 }
 
 class _GoalFormState extends State<_GoalForm> {
-  late final Map<String, TextEditingController> c = {
-    for (final m in (widget.goals['metrics'] as List).cast<Map>()) m['code'] as String: TextEditingController(text: '${(widget.goals['draft'] as Map?)?[m['code']] ?? ''}'),
-  };
+  late final Map defaults = (widget.goals['defaults'] as Map?) ?? const {};
+  late final Map draft = (widget.goals['draft'] as Map?) ?? const {};
+  late num target = (draft['annual_fyp'] as num?) ?? 1200000, average = (defaults['averagePremium'] as num?) ?? 30000;
+  late double close = ((((defaults['closeRate'] as num?) ?? 0.3) * 10).round()).clamp(1, 10).toDouble();
+  late final num presentation = (defaults['presentationRate'] as num?) ?? 0.6, contact = (defaults['contactRate'] as num?) ?? 0.5;
+  late final Map<String, num> values = {...planGoals(target, average, close / 10, presentation, contact), for (final e in draft.entries) e.key as String: e.value as num};
+  late final targetText = TextEditingController(text: '${target.round()}'), averageText = TextEditingController(text: '${average.round()}');
+  late final Map<String, TextEditingController> own = {for (final m in (widget.goals['metrics'] as List).cast<Map>()) if (m['code'] != 'annual_fyp') m['code'] as String: TextEditingController(text: '${values[m['code']] ?? ''}')};
   bool agree = false;
 
-  Map<String, num> get values => {for (final e in c.entries) if (num.tryParse(e.value.text) != null) e.key: num.parse(e.value.text)};
+  @override
+  void dispose() {
+    for (final t in [targetText, averageText, ...own.values]) {
+      t.dispose();
+    }
+    super.dispose();
+  }
+
+  void replan(AppState s) {
+    setState(() => values.addAll(planGoals(target, average, close / 10, presentation, contact)));
+    for (final e in own.entries) {
+      if (values[e.key] != null) e.value.text = '${values[e.key]}';
+    }
+    keep(s);
+  }
+
+  void keep(AppState s) => s.api.put('/v1/goals/draft', values).catchError((_) => null);
 
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
+    Widget number(TextEditingController c, String label, void Function(num) set, {TextStyle? style}) => TextField(
+          controller: c, keyboardType: TextInputType.number, inputFormatters: [FilteringTextInputFormatter.digitsOnly], style: style,
+          decoration: InputDecoration(labelText: label), onChanged: (v) => set(num.tryParse(v) ?? 0),
+        );
     return ListView(padding: const EdgeInsets.all(12), children: [
-      Text(s.t('goals.not_mdrt'), style: Theme.of(context).textTheme.bodySmall),
-      for (final m in (widget.goals['metrics'] as List).cast<Map>())
-        TextField(
-          controller: c[m['code']],
-          keyboardType: TextInputType.number,
-          decoration: InputDecoration(labelText: '${metricName(m, s.locale)}${m['required'] == true ? ' *' : ''}', helperText: '${m['min']}–${m['max']} ${m['unit']}'),
-          onChanged: (_) => s.api.put('/v1/goals/draft', values).catchError((_) => null),
-        ),
-      const SizedBox(height: 12),
-      Text(widget.goals['declaration'] as String? ?? ''),
-      CheckboxListTile(value: agree, onChanged: (v) => setState(() => agree = v ?? false), title: Text(s.t('goals.declare'))),
+      Card(margin: EdgeInsets.zero, child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        number(targetText, s.t('planner.target'), (v) { target = v; replan(s); }, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, children: [
+          for (final v in [600000, 1200000, 2500000, 5000000])
+            ChoiceChip(label: Text('₹${v ~/ 100000}L'), selected: target == v, showCheckmark: false, onSelected: (_) { target = v; targetText.text = '$v'; replan(s); }),
+        ]),
+        number(averageText, s.t('planner.avg_short'), (v) { average = v; replan(s); }),
+        const SizedBox(height: 12),
+        Text(s.t('planner.close_short', {'n': close.round()})),
+        Slider(value: close, min: 1, max: 10, divisions: 9, label: '${close.round()}', onChanged: (v) { close = v; replan(s); }),
+      ]))),
+      const SizedBox(height: 8),
+      Card(margin: EdgeInsets.zero, child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(s.t('planner.result'), style: const TextStyle(fontWeight: FontWeight.w800)),
+        goalFunnel(s, values),
+        ExpansionTile(tilePadding: EdgeInsets.zero, shape: const Border(), title: Text(s.t('planner.adjust')), children: [
+          for (final m in (widget.goals['metrics'] as List).cast<Map>())
+            if (own[m['code']] != null)
+              number(own[m['code']]!, metricName(m, s.locale), (v) {
+                setState(() => own[m['code']]!.text.isEmpty && !_inFunnel.contains(m['code']) ? values.remove(m['code']) : values[m['code'] as String] = v);
+                keep(s);
+              }),
+        ]),
+      ]))),
+      CheckboxListTile(contentPadding: EdgeInsets.zero, controlAffinity: ListTileControlAffinity.leading, value: agree, onChanged: (v) => setState(() => agree = v ?? false), title: Text(s.t('goals.declaration'), style: const TextStyle(fontSize: 14))),
       FilledButton(
+        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
         onPressed: agree ? () async {
-          await runAction(context, s, () => s.api.post('/v1/goals/submit', {'values': values, 'declarationAccepted': true, 'plan': null}), done: s.t('common.saved'));
+          await runAction(context, s, () => s.api.post('/v1/goals/submit', {'values': values, 'declarationAccepted': true,
+                'plan': {'annualPremium': target, 'averagePremium': average, 'closeRate': close / 10, 'presentationRate': presentation, 'contactRate': contact}}), done: s.t('common.saved'));
           await widget.reload();
         } : null,
         child: Text(s.t('goals.lock')),
       ),
+      const SizedBox(height: 8),
+      Text(s.t('planner.projection'), style: Theme.of(context).textTheme.bodySmall),
     ]);
   }
 }
@@ -478,20 +575,26 @@ class _LockedGoals extends StatelessWidget {
     final metrics = (goals['metrics'] as List).cast<Map>();
     final pending = goals['pendingReset'] as Map?;
     return ListView(padding: const EdgeInsets.all(12), children: [
-      Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('v${cur['version']} · ${shortDate(cur['lockedAt'] as String)}', style: const TextStyle(fontWeight: FontWeight.bold)),
+      Card(margin: EdgeInsets.zero, child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(rupees((cur['values'] as Map)['annual_fyp'] as num? ?? 0), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, height: 1.2)),
+        Text(s.t('goals.year_target')),
+        const SizedBox(height: 8),
+        goalFunnel(s, cur['values'] as Map),
         for (final m in metrics)
-          if ((cur['values'] as Map)[m['code']] != null) ListTile(dense: true, title: Text(metricName(m, s.locale)), trailing: Text('${(cur['values'] as Map)[m['code']]} ${m['unit']}')),
+          if (!_inFunnel.contains(m['code']) && (cur['values'] as Map)[m['code']] != null)
+            Padding(padding: const EdgeInsets.only(top: 6), child: Row(children: [Expanded(child: Text(metricName(m, s.locale))), Text('${(cur['values'] as Map)[m['code']]}', style: const TextStyle(fontWeight: FontWeight.bold))])),
       ]))),
+      const SizedBox(height: 8),
+      Text(s.t('goals.locked_on', {'date': shortDate(cur['lockedAt'] as String), 'v': cur['version']}), style: Theme.of(context).textTheme.bodySmall),
       Text(s.t('goals.not_mdrt'), style: Theme.of(context).textTheme.bodySmall),
       if (pending != null) Card(child: ListTile(title: Text(s.t('goals.reset_pending')), subtitle: Text(pending['reason'] as String))),
       if (pending == null)
         OutlinedButton(onPressed: () => _reset(context, s, cur, metrics), child: Text(s.t('goals.request_reset'))),
       const SizedBox(height: 12),
-      Text(s.t('goals.history'), style: const TextStyle(fontWeight: FontWeight.bold)),
       Loader<List<dynamic>>(
         load: () async => await s.api.get('/v1/goals/history') as List,
-        builder: (context, list, _) => Column(children: [
+        builder: (context, list, _) => list.isEmpty ? const SizedBox() : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(s.t('goals.history'), style: const TextStyle(fontWeight: FontWeight.bold)),
           for (final v in list.cast<Map>())
             ListTile(dense: true, title: Text('v${v['version']} · ${shortDate(v['lockedAt'] as String)}'),
                 subtitle: Text((v['values'] as Map).entries.map((e) => '${e.key.replaceAll('_', ' ')}: ${e.value}').join(' · '))),

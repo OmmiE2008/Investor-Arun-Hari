@@ -1,12 +1,17 @@
 import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:sureshot_mdrt/api.dart';
 import 'package:sureshot_mdrt/app_state.dart';
 import 'package:sureshot_mdrt/i18n.dart';
+import 'package:sureshot_mdrt/main.dart';
 import 'package:sureshot_mdrt/screens/programme.dart';
 import 'package:sureshot_mdrt/screens/report.dart';
 
@@ -59,14 +64,23 @@ void main() {
       onSaved: () async {},
     )))));
     await tester.tap(find.byKey(const Key('plus_calls')));
-    await tester.tap(find.byKey(const Key('plus_meetings')));
     await tester.pump();
     expect(find.text('3'), findsOneWidget);
+    expect(find.text('/10'), findsOneWidget);
+    // Plus five and minus act on the tile touched last.
+    await tester.tap(find.byKey(const Key('plus_meetings')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('plus5')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('minus')));
+    await tester.pump();
+    expect(state.reportDraft?.values['meetings'], 5);
     await tester.tap(find.text('report.save'));
     await tester.pumpAndSettle();
+    expect(state.reportDraft, isNull);
     expect(sent?['date'], '2026-12-01');
     expect((sent?['values'] as Map)['calls'], 3);
-    expect((sent?['values'] as Map)['meetings'], 1);
+    expect((sent?['values'] as Map)['meetings'], 5);
   });
 
   testWidgets('ticking a daily task saves it for that day', (tester) async {
@@ -118,5 +132,88 @@ void main() {
     expect(find.text('Your city'), findsOneWidget);
     expect(find.text('1 / 2'), findsNothing);
     expect(find.text('2 / 2'), findsOneWidget);
+  });
+
+  test('rupees use Indian grouping and the planner matches the web planner', () {
+    expect(rupees(600000), '₹6,00,000');
+    expect(rupees(12500000), '₹1,25,00,000');
+    expect(rupees(950), '₹950');
+    expect(planGoals(1200000, 30000, 0.3, 0.6, 0.5), {'annual_fyp': 1200000, 'annual_policies': 40, 'weekly_presentations': 3, 'weekly_meetings': 5, 'daily_prospects': 2});
+  });
+
+  testWidgets('home, plan, discipline and more fit a small phone; unsent taps survive a tab change', (tester) async {
+    await tester.runAsync(_realFonts);
+    tester.view.physicalSize = const Size(360 * 2, 760 * 2);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final en = (jsonDecode(await rootBundle.loadString('assets/i18n/en.json')) as Map).cast<String, String>();
+    final today = {
+      'programmeDay': 13, 'totalDays': 365, 'today': '2026-12-25', 'reportState': 'due', 'deadline': '2026-12-25T20:29:00Z',
+      'today_Values': <String, num>{}, 'targets': {'calls': 10, 'prospects': 4, 'meetings': 2, 'presentations': 1}, 'discipline': {'streak': 12, 'score': 86},
+      'events': [{'id': 'e1', 'date': '2026-12-25', 'startTime': '18:00:00', 'kind': 'Webinar', 'title': 'Weekly review with Arun Hari', 'joinUrl': 'https://x', 'mandatory': true, 'attended': false}],
+      'performance': {'score': 74, 'band': 'amber', 'focus': 'meetings', 'toNextBand': 6, 'parts': [
+        for (final (k, p, b) in [('discipline', 86, 'green'), ('tasks', 72, 'amber'), ('meetings', 48, 'red'), ('attendance', 80, 'green'), ('goal', 84, 'green')]) {'key': k, 'percent': p, 'band': b}]},
+    };
+    final api = Api(store: MemoryStore(), baseUrl: 'http://x', client: MockClient((req) async => switch (req.url.path) {
+          '/v1/today' => json(today),
+          '/v1/goals' => json({'metrics': [], 'draft': {}, 'defaults': {}, 'current': {'version': 1, 'lockedAt': '2026-12-13T10:00:00Z', 'values': {'annual_fyp': 600000, 'annual_policies': 20, 'weekly_presentations': 6, 'weekly_meetings': 12, 'daily_prospects': 4}}}),
+          '/v1/daily/discipline' => json({'score': 71, 'today': 80, 'week': 76, 'month': 72, 'streak': 12, 'onTime': 10, 'late': 1, 'missed': 1, 'earned': 90, 'possible': 120,
+            'missedTasks': [for (var i = 0; i < 4; i++) {'code': 'plan', 'title': 'Morning planning', 'date': '2026-12-2$i', 'weight': 1}]}),
+          _ => json([]),
+        }));
+    final state = AppState(api)
+      ..strings = Strings('en', const {}, en)
+      ..me = {'fullName': 'Priya Sharma', 'cohort': {'programmeDay': 13}, 'enabledFeatures': ['daily_execution', 'goals', 'academy', 'ai_coach', 'mentorship', 'community', 'groups', 'competitions', 'achievements', 'content_library', 'accountability', 'assessment', 'leave', 'role_play', 'voice_reporting', 'notifications']};
+    await tester.pumpWidget(RepaintBoundary(key: const Key('shot'), child: SureshotApp(state: state..starting = false)));
+    await tester.pumpAndSettle();
+    expect(find.text('Hi Priya'), findsOneWidget);
+    double hidden() => tester.state<ScrollableState>(find.byType(Scrollable).first).position.maxScrollExtent;
+    await _shot(tester, 'home0');
+    expect(hidden(), 0, reason: 'Home must not need a scroll');
+    await tester.tap(find.byKey(const Key('plus_calls')));
+    await tester.pumpAndSettle();
+    expect(find.text('Not sent yet'), findsOneWidget);
+    await _shot(tester, 'home');
+    await tester.tap(find.text('My plan'));
+    await tester.pumpAndSettle();
+    expect(find.text('₹6,00,000'), findsOneWidget);
+    await _shot(tester, 'plan');
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    expect(hidden(), lessThan(120));
+    await _shot(tester, 'more');
+    await tester.tap(find.text('My discipline'));
+    await tester.pumpAndSettle();
+    expect(find.text('4 times'), findsOneWidget);
+    await _shot(tester, 'discipline');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    expect(state.reportDraft?.values['calls'], 1);
+    expect(find.text('Not sent yet'), findsOneWidget);
+  });
+}
+
+/// The default test font draws every letter as a wide block, so layouts look taller than on a phone.
+Future<void> _realFonts() async {
+  final dir = '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts';
+  for (final (family, files) in [('Roboto', ['Roboto-Regular.ttf', 'Roboto-Medium.ttf', 'Roboto-Bold.ttf', 'Roboto-Black.ttf']), ('MaterialIcons', ['MaterialIcons-Regular.otf'])]) {
+    final loader = FontLoader(family);
+    for (final f in files) {
+      loader.addFont(File('$dir/$f').readAsBytes().then((b) => ByteData.sublistView(b)));
+    }
+    await loader.load();
+  }
+}
+
+/// Saves what is on screen when SHOTS names a folder; does nothing in a normal test run.
+Future<void> _shot(WidgetTester tester, String name) async {
+  final dir = Platform.environment['SHOTS'];
+  if (dir == null) return;
+  await tester.runAsync(() async {
+    final image = await (tester.renderObject(find.byKey(const Key('shot'))) as RenderRepaintBoundary).toImage(pixelRatio: 1);
+    final png = await image.toByteData(format: ui.ImageByteFormat.png);
+    File('$dir/$name.png').writeAsBytesSync(png!.buffer.asUint8List());
   });
 }

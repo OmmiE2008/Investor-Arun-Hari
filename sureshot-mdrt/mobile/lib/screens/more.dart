@@ -1,17 +1,15 @@
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
+import '../graphics.dart';
 import 'devices.dart';
 import 'engage.dart';
 import 'programme.dart';
-import 'notifications.dart';
 import 'practice.dart';
 import 'privacy.dart';
-import 'voice.dart';
 import 'webinars.dart';
 
-/// Everything else: assessment, goals, daily tasks, discipline, history, calendar, leave, community, groups, competitions,
-/// achievements, library, notices and accountability, settings, practice, voice report, webinars, notifications, privacy, language and sign out.
+/// Everything that is not in the bottom tabs, in three named groups of icons.
 class MoreScreen extends StatelessWidget {
   const MoreScreen({super.key});
 
@@ -19,30 +17,41 @@ class MoreScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     void open(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
-    return ListView(children: [
-      ListTile(leading: const Icon(Icons.notifications_outlined), title: Text(s.t('more.notifications')), onTap: () => open(const NotificationsScreen())),
-      if (s.on('assessment')) ListTile(leading: const Icon(Icons.explore_outlined), title: Text(s.t('assess.title')), onTap: () => open(const AssessmentScreen())),
-      if (s.on('goals')) ListTile(leading: const Icon(Icons.flag_outlined), title: Text(s.t('goals.title')), onTap: () => open(const GoalsScreen())),
-      if (s.on('daily_execution')) ...[
-        ListTile(leading: const Icon(Icons.checklist), title: Text(s.t('tasks.title')), onTap: () => open(const TasksScreen())),
-        ListTile(leading: const Icon(Icons.insights_outlined), title: Text(s.t('disc.title')), onTap: () => open(const DisciplineScreen())),
-        ListTile(leading: const Icon(Icons.history), title: Text(s.t('hist.title')), onTap: () => open(const HistoryScreen())),
-        ListTile(leading: const Icon(Icons.calendar_month_outlined), title: Text(s.t('more.calendar')), onTap: () => open(const CalendarScreen())),
-      ],
-      if (s.on('leave')) ListTile(leading: const Icon(Icons.beach_access_outlined), title: Text(s.t('more.leave')), onTap: () => open(const LeaveScreen())),
-      if (s.on('community')) ListTile(leading: const Icon(Icons.people_outline), title: Text(s.t('more.community')), onTap: () => open(const CommunityScreen())),
-      if (s.on('groups')) ListTile(leading: const Icon(Icons.groups_outlined), title: Text(s.t('groups.title')), onTap: () => open(const GroupsScreen())),
-      if (s.on('competitions')) ListTile(leading: const Icon(Icons.leaderboard_outlined), title: Text(s.t('more.competitions')), onTap: () => open(const CompetitionsScreen())),
-      if (s.on('achievements')) ListTile(leading: const Icon(Icons.emoji_events_outlined), title: Text(s.t('ach.title')), onTap: () => open(const AchievementsScreen())),
-      if (s.on('content_library')) ListTile(leading: const Icon(Icons.local_library_outlined), title: Text(s.t('learn.library')), onTap: () => open(const LibraryScreen())),
-      if (s.on('accountability')) ListTile(leading: const Icon(Icons.gavel_outlined), title: Text(s.t('acc.title')), onTap: () => open(const AccountabilityScreen())),
-      ListTile(leading: const Icon(Icons.settings_outlined), title: Text(s.t('set.title')), onTap: () => open(const SettingsScreen())),
-      if (s.on('role_play')) ListTile(leading: const Icon(Icons.record_voice_over_outlined), title: Text(s.t('more.practice')), onTap: () => open(const PracticeScreen())),
-      if (s.on('voice_reporting')) ListTile(leading: const Icon(Icons.mic_none), title: Text(s.t('more.voice')), onTap: () => open(const VoiceScreen())),
-      if (s.on('academy')) ListTile(leading: const Icon(Icons.video_call_outlined), title: Text(s.t('more.webinars')), onTap: () => open(const WebinarsScreen())),
-      ListTile(leading: const Icon(Icons.devices_outlined), title: Text(s.t('more.devices')), onTap: () => open(const DevicesScreen())),
-      ListTile(leading: const Icon(Icons.privacy_tip_outlined), title: Text(s.t('more.privacy')), onTap: () => open(const PrivacyScreen())),
-      const Divider(),
+    const red = Color(0xFFC8102E), blue = Color(0xFF2457C5), green = Color(0xFF1D7A3A), amber = Color(0xFFA15C00), purple = Color(0xFF6A3FC9), teal = Color(0xFF0F7A70), gray = Color(0xFF555555);
+    IconLink link(IconData icon, String key, Color color, Widget w) => IconLink(icon: icon, label: s.t(key), color: color, onTap: () => open(w));
+    final groups = <(String, List<IconLink>)>[
+      ('more.g_progress', [
+        if (s.on('daily_execution')) ...[
+          link(Icons.check_circle_outline, 'tasks.title', green, const TasksScreen()),
+          link(Icons.calendar_month_outlined, 'more.calendar', blue, const CalendarScreen()),
+          link(Icons.insights_outlined, 'disc.title', red, const DisciplineScreen()),
+          link(Icons.list_alt, 'hist.title', gray, const HistoryScreen()),
+        ],
+        if (s.on('assessment')) link(Icons.explore_outlined, 'assess.title', teal, const AssessmentScreen()),
+        if (s.on('achievements')) link(Icons.emoji_events_outlined, 'ach.title', purple, const AchievementsScreen()),
+        if (s.on('leave')) link(Icons.beach_access_outlined, 'more.leave', amber, const LeaveScreen()),
+      ]),
+      ('more.g_together', [
+        if (s.on('role_play')) link(Icons.record_voice_over_outlined, 'more.practice', teal, const PracticeScreen()),
+        if (s.on('academy')) link(Icons.videocam_outlined, 'more.webinars', blue, const WebinarsScreen()),
+        if (s.on('competitions')) link(Icons.leaderboard_outlined, 'more.competitions', purple, const CompetitionsScreen()),
+        if (s.on('community')) link(Icons.people_outline, 'more.community', red, const CommunityScreen()),
+        if (s.on('groups')) link(Icons.groups_outlined, 'groups.title', green, const GroupsScreen()),
+        if (s.on('content_library')) link(Icons.local_library_outlined, 'learn.library', amber, const LibraryScreen()),
+      ]),
+      ('more.g_account', [
+        if (s.on('accountability')) link(Icons.gavel_outlined, 'more.notices', gray, const AccountabilityScreen()),
+        link(Icons.settings_outlined, 'set.title', gray, const SettingsScreen()),
+        link(Icons.privacy_tip_outlined, 'more.privacy', gray, const PrivacyScreen()),
+        link(Icons.devices_outlined, 'more.devices', gray, const DevicesScreen()),
+      ]),
+    ];
+    return ListView(padding: const EdgeInsets.fromLTRB(12, 0, 12, 12), children: [
+      for (final (title, items) in groups)
+        if (items.isNotEmpty) ...[
+          Padding(padding: const EdgeInsets.fromLTRB(4, 8, 4, 4), child: Text(s.t(title), style: const TextStyle(fontWeight: FontWeight.w800))),
+          Card(margin: EdgeInsets.zero, child: Padding(padding: const EdgeInsets.all(4), child: IconGrid(items: items))),
+        ],
       ListTile(
         leading: const Icon(Icons.language),
         title: Text(s.t('more.language')),

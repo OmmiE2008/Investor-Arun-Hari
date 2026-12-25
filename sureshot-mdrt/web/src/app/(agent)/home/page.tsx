@@ -38,8 +38,8 @@ export default function HomePage() {
   if (!data) return <><ErrorBox error={error} /><Skeleton h={150} n={3} /></>;
 
   const time = data.deadline ? new Date(data.deadline).toLocaleTimeString(locale === "en" ? "en-IN" : `${locale}-IN`, { hour: "numeric", minute: "2-digit" }) : "";
-  // The report card is already on this screen, so the banner only appears for something else that is waiting.
-  const setup = data.primary && data.primary.key !== "report" ? data.primary : null;
+  // The report card and today's session are already on this screen, so the banner only appears for something else that is waiting.
+  const setup = data.primary && !["report", "webinar"].includes(data.primary.key) ? data.primary : null;
   const quick = [
     on("business_verification") && { href: "/plan?tab=business&add=1", icon: "policy", label: t("quick.policy"), tone: "green" },
     on("daily_execution") && { href: "/more/tasks", icon: "check", label: t("quick.tasks"), tone: "blue" },

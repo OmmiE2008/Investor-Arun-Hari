@@ -44,12 +44,12 @@ class AskSheet extends StatefulWidget {
 }
 
 class _AskSheetState extends State<AskSheet> {
-  String category = 'product_knowledge';
-  final subject = TextEditingController(), body = TextEditingController();
+  String category = 'other';
+  bool urgent = false;
+  final body = TextEditingController();
 
   @override
   void dispose() {
-    subject.dispose();
     body.dispose();
     super.dispose();
   }
@@ -60,16 +60,30 @@ class _AskSheetState extends State<AskSheet> {
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(context).viewInsets.bottom + 16),
       child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Wrap(spacing: 6, runSpacing: 6, children: [
-          for (final c in queryCategories) ChoiceChip(label: Text(s.t('qcat.$c')), selected: category == c, onSelected: (_) => setState(() => category = c)),
-        ]),
-        const SizedBox(height: 8),
-        TextField(controller: subject, decoration: InputDecoration(labelText: s.t('mentor.subject'))),
-        TextField(controller: body, maxLines: 4, decoration: InputDecoration(labelText: s.t('mentor.question'))),
+        Text(s.t('mentor.ask'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
         const SizedBox(height: 12),
-        FilledButton(onPressed: () async {
+        TextField(controller: body, autofocus: true, minLines: 3, maxLines: 6, onChanged: (_) => setState(() {}), decoration: InputDecoration(hintText: s.t('mentor.question_hint'), border: const OutlineInputBorder())),
+        const SizedBox(height: 12),
+        Row(children: [
+          Expanded(child: DropdownButtonFormField<String>(
+            initialValue: category, isExpanded: true, decoration: InputDecoration(labelText: s.t('mentor.topic')),
+            items: [for (final c in queryCategories) DropdownMenuItem(value: c, child: Text(s.t('qcat.$c'), overflow: TextOverflow.ellipsis))],
+            onChanged: (v) => setState(() => category = v ?? category),
+          )),
+          const SizedBox(width: 12),
+          Expanded(child: DropdownButtonFormField<bool>(
+            initialValue: urgent, isExpanded: true, decoration: InputDecoration(labelText: s.t('mentor.reply_time')),
+            items: [DropdownMenuItem(value: false, child: Text(s.t('mentor.reply_normal'), overflow: TextOverflow.ellipsis)), DropdownMenuItem(value: true, child: Text(s.t('mentor.reply_urgent'), overflow: TextOverflow.ellipsis))],
+            onChanged: (v) => setState(() => urgent = v ?? false),
+          )),
+        ]),
+        const SizedBox(height: 12),
+        FilledButton(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)), onPressed: body.text.trim().isEmpty ? null : () async {
           try {
-            await s.api.post('/v1/mentor/queries', {'category': category, 'subject': subject.text.trim(), 'body': body.text.trim()});
+            // The first line becomes the subject, so there is only one box to fill in.
+            final first = body.text.trim().split('\n').first;
+            final subject = first.length > 80 ? '${first.substring(0, 79).trimRight()}…' : first;
+            await s.api.post('/v1/mentor/queries', {'category': category, 'subject': subject, 'body': body.text.trim(), 'priority': urgent ? 'Urgent' : 'Normal'});
             if (context.mounted) Navigator.of(context).pop(true);
           } catch (e) {
             if (context.mounted) toast(context, errorText(e, s));

@@ -1,26 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
+import '../graphics.dart';
 import 'voice.dart';
 
 const activities = ['calls', 'prospects', 'meetings', 'presentations', 'policies'];
 
-/// Today's report: tap counters for each activity, premium, then save. Voice entry when the module is on.
-class ReportScreen extends StatelessWidget {
-  const ReportScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final s = AppScope.of(context);
-    return Loader<Map<String, dynamic>>(
-      load: () async => Map<String, dynamic>.from(await s.api.get('/v1/today') as Map),
-      builder: (context, d, reload) => d['reportState'] == 'off'
-          ? ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text(s.t('report.off')))])
-          : ReportForm(today: d, onSaved: reload),
-    );
-  }
-}
-
+/// Today's report: tap a tile to add one, or add five to the tile touched last, then send. Unsent taps are kept while the app is open.
 class ReportForm extends StatefulWidget {
   const ReportForm({super.key, required this.today, required this.onSaved});
   final Map<String, dynamic> today;
@@ -33,12 +19,31 @@ class _ReportFormState extends State<ReportForm> {
   late Map<String, num> values;
   final premium = TextEditingController();
   bool busy = false;
+  String active = 'calls';
+
+  bool loaded = false;
 
   @override
-  void initState() {
-    super.initState();
-    values = {for (final e in ((widget.today['today_Values'] as Map?) ?? const {}).entries) e.key as String: e.value as num};
-    if ((values['premium'] ?? 0) > 0) premium.text = values['premium']!.round().toString();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!loaded) fill();
+    loaded = true;
+  }
+
+  @override
+  void didUpdateWidget(ReportForm old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.today, widget.today)) fill();
+  }
+
+  /// Starts from what the server has, then puts back any taps not sent yet.
+  void fill() {
+    final draft = AppScope.of(context).reportDraft;
+    values = {
+      for (final e in ((widget.today['today_Values'] as Map?) ?? const {}).entries) e.key as String: e.value as num,
+      if (draft != null && draft.date == widget.today['today']) for (final k in [...activities, 'premium']) if (draft.values[k] != null) k: draft.values[k]!,
+    };
+    premium.text = (values['premium'] ?? 0) > 0 ? values['premium']!.round().toString() : '';
   }
 
   @override
@@ -47,12 +52,18 @@ class _ReportFormState extends State<ReportForm> {
     super.dispose();
   }
 
+  String _deadline(BuildContext context) {
+    final d = DateTime.tryParse((widget.today['deadline'] as String?) ?? '')?.toLocal();
+    return d == null ? '' : TimeOfDay.fromDateTime(d).format(context);
+  }
+
   Future<void> save(AppState s) async {
     setState(() => busy = true);
     try {
       final v = {...values, 'premium': num.tryParse(premium.text.replaceAll(',', '')) ?? 0};
       await s.api.put('/v1/daily/report', {'date': widget.today['today'], 'values': v});
-      if (mounted) toast(context, s.t('report.saved', {'time': TimeOfDay.now().format(context)}));
+      if (mounted) toast(context, s.t('report.saved', {'time': _deadline(context)}));
+      s.reportDraft = null;
       await widget.onSaved();
     } catch (e) {
       if (mounted) toast(context, errorText(e, s));
@@ -61,43 +72,142 @@ class _ReportFormState extends State<ReportForm> {
     }
   }
 
+  void change(AppState s, String k, num by) {
+    setState(() {
+      active = k;
+      values[k] = ((values[k] ?? 0) + by).clamp(0, 9999);
+    });
+    keep(s);
+  }
+
+  void keep(AppState s) => s.reportDraft = (date: widget.today['today'] as String, values: {...values, 'premium': num.tryParse(premium.text.replaceAll(',', '')) ?? 0});
+
+  bool get dirty {
+    final saved = (widget.today['today_Values'] as Map?) ?? const {};
+    return activities.any((k) => (values[k] ?? 0) != (saved[k] ?? 0)) || (num.tryParse(premium.text.replaceAll(',', '')) ?? 0) != (saved['premium'] ?? 0);
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
+    if (widget.today['reportState'] == 'off') return Card(margin: EdgeInsets.zero, child: Padding(padding: const EdgeInsets.all(16), child: Text(s.t('report.off'))));
     final targets = (widget.today['targets'] as Map?) ?? const {};
-    final done = widget.today['reportState'] == 'done';
-    return ListView(padding: const EdgeInsets.all(16), children: [
-      Row(children: [
-        Expanded(child: Text(s.t('report.tap_hint'), style: Theme.of(context).textTheme.bodySmall)),
-        Chip(label: Text(done ? s.t('cal.reported') : s.t('cal.due')), backgroundColor: done ? Colors.green.shade100 : Colors.red.shade100),
-      ]),
-      for (final k in activities)
-        Card(child: ListTile(
-          title: Text(s.t('act.$k')),
-          subtitle: targets[k] == null ? null : Text(s.t('report.target', {'n': targets[k]})),
-          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-            IconButton(key: Key('minus_$k'), icon: const Icon(Icons.remove_circle_outline), onPressed: (values[k] ?? 0) <= 0 ? null : () => setState(() => values[k] = (values[k] ?? 0) - 1)),
-            SizedBox(width: 36, child: Text('${values[k] ?? 0}', textAlign: TextAlign.center, style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold,
-                color: targets[k] != null && (values[k] ?? 0) >= (targets[k] as num) ? Colors.green.shade700 : null))),
-            IconButton(key: Key('plus_$k'), icon: const Icon(Icons.add_circle), onPressed: () => setState(() => values[k] = (values[k] ?? 0) + 1)),
+    final sent = widget.today['reportState'] == 'done' && !dirty;
+    final deadline = DateTime.tryParse((widget.today['deadline'] as String?) ?? '')?.toLocal();
+    final state = sent ? s.t('cal.reported') : dirty || deadline == null ? (dirty ? s.t('report.unsaved') : '') : s.t('report.closes', {'time': TimeOfDay.fromDateTime(deadline).format(context)});
+    final color = bandColor(s.band);
+    Widget tile(String k) {
+      final v = values[k] ?? 0, target = (targets[k] as num?) ?? 0;
+      final fill = target > 0 ? (v / target).clamp(0.0, 1.0).toDouble() : (v > 0 ? 1.0 : 0.0);
+      return Semantics(
+        button: true,
+        label: '+1 ${s.t('act.$k')}. $v${target > 0 ? ' / $target' : ''}',
+        excludeSemantics: true,
+        child: _Tile(
+          key: Key('plus_$k'),
+          fill: fill,
+          color: color,
+          active: active == k,
+          onTap: () => change(s, k, 1),
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Icon(activityIcons[k]!.$1, size: 20, color: activityIcons[k]!.$2),
+            Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+              Text('$v', style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800, height: 1.15)),
+              if (target > 0) Text('/$target', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.grey.shade700)),
+            ]),
+            Text(s.t('act.$k'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
           ]),
-        )),
-      const SizedBox(height: 8),
-      TextField(controller: premium, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: s.t('act.premium'), prefixText: '₹ ', border: const OutlineInputBorder())),
-      const SizedBox(height: 16),
-      FilledButton.icon(onPressed: busy ? null : () => save(s), icon: const Icon(Icons.check), label: Text(s.t('report.save')),
-          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52), backgroundColor: bandColor(s.band))),
-      if (s.on('voice_reporting')) ...[
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-          onPressed: () async {
-            await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const VoiceScreen()));
-            await widget.onSaved();
-          },
-          icon: const Icon(Icons.mic),
-          label: Text(s.t('more.voice')),
         ),
-      ],
-    ]);
+      );
+    }
+
+    final money = _Tile(
+      fill: premium.text.isEmpty ? 0 : 1, color: color, active: false,
+      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Icon(activityIcons['premium']!.$1, size: 20, color: activityIcons['premium']!.$2),
+        TextField(
+          controller: premium, keyboardType: TextInputType.number, textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, height: 1.15),
+          decoration: const InputDecoration.collapsed(hintText: '0'),
+          onChanged: (_) { setState(() {}); keep(s); },
+        ),
+        Text(s.t('act.premium'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+      ]),
+    );
+    Widget row(List<Widget> cells) => Row(children: [for (final (i, c) in cells.indexed) ...[if (i > 0) const SizedBox(width: 8), Expanded(child: c)]]);
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          SizedBox(
+            height: 46,
+            child: Row(children: [
+              Expanded(child: Text(s.t('report.title'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
+              if (sent) const Padding(padding: EdgeInsets.only(right: 4), child: Icon(Icons.check_circle_outline, size: 16, color: Color(0xFF1D7A3A))),
+              Text(state, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: sent ? const Color(0xFF1D7A3A) : Colors.grey.shade700)),
+              if (s.on('voice_reporting'))
+                IconButton(
+                  tooltip: s.t('more.voice'), icon: const Icon(Icons.mic_none), color: color,
+                  onPressed: () async {
+                    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const VoiceScreen()));
+                    await widget.onSaved();
+                  },
+                ),
+            ]),
+          ),
+          row([tile('calls'), tile('prospects'), tile('meetings')]),
+          const SizedBox(height: 8),
+          row([tile('presentations'), tile('policies'), money]),
+          const SizedBox(height: 8),
+          Row(children: [
+            OutlinedButton(
+              key: const Key('minus'), style: _small, onPressed: (values[active] ?? 0) <= 0 ? null : () => change(s, active, -1),
+              child: Icon(Icons.remove, semanticLabel: '-1 ${s.t('act.$active')}'),
+            ),
+            const SizedBox(width: 8),
+            OutlinedButton(key: const Key('plus5'), style: _small, onPressed: () => change(s, active, 5), child: Row(children: [const Text('+5 '), Icon(activityIcons[active]!.$1, size: 18, semanticLabel: s.t('act.$active'))])),
+            const SizedBox(width: 8),
+            Expanded(child: FilledButton(
+              onPressed: busy || sent ? null : () => save(s),
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48), backgroundColor: color),
+              child: Text(sent ? s.t('common.saved') : s.t('report.save')),
+            )),
+          ]),
+        ]),
+      ),
+    );
   }
+
+  static final _small = OutlinedButton.styleFrom(minimumSize: const Size(52, 48), padding: const EdgeInsets.symmetric(horizontal: 12));
+}
+
+/// A tile that fills from the bottom as the day's target is reached.
+class _Tile extends StatelessWidget {
+  const _Tile({super.key, required this.fill, required this.color, required this.active, required this.child, this.onTap});
+  final double fill;
+  final Color color;
+  final bool active;
+  final Widget child;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: Colors.white,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: active ? color : const Color(0xFFDCDCD8), width: 1.5)),
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            height: 72,
+            child: Stack(children: [
+              Align(alignment: Alignment.bottomCenter, child: AnimatedFractionallySizedBox(
+                duration: const Duration(milliseconds: 250), widthFactor: 1, heightFactor: fill,
+                child: ColoredBox(color: fill >= 1 ? const Color(0xFFD6F0DE) : color.withValues(alpha: 0.13)),
+              )),
+              Center(child: child),
+            ]),
+          ),
+        ),
+      );
 }

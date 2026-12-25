@@ -12,6 +12,9 @@ class AppState extends ChangeNotifier {
   String band = 'green';
   bool starting = true;
 
+  /// Report taps that have not been sent yet, kept while the agent moves between tabs.
+  ({String date, Map<String, num> values})? reportDraft;
+
   String t(String key, [Map<String, Object?> vars = const {}]) => strings?.t(key, vars) ?? key;
   String get locale => api.locale;
   String get nextStep => (me?['nextStep'] as String?) ?? 'complete';
@@ -52,6 +55,7 @@ class AppState extends ChangeNotifier {
   Future<void> signOut() async {
     await api.logout();
     me = null;
+    reportDraft = null;
     notifyListeners();
   }
 }
@@ -62,7 +66,7 @@ class AppScope extends InheritedNotifier<AppState> {
 }
 
 /// Green when on track, orange when average, red when the agent needs attention (the programme's colour theme).
-Color bandColor(String band) => switch (band) { 'amber' => const Color(0xFFC26A00), 'red' => const Color(0xFFC8102E), _ => const Color(0xFF1D7A3A) };
+Color bandColor(String band) => switch (band) { 'amber' => const Color(0xFFAD5C00), 'red' => const Color(0xFFC8102E), _ => const Color(0xFF1D7A3A) };
 
 /// Shows an API or network error as a short message.
 String errorText(Object e, AppState s) => e is ApiException ? e.message : s.t('common.error_generic');
