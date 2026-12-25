@@ -28,7 +28,7 @@ export default function AccountabilityPage() {
   if (!cases.data || !policies.data) return <Skeleton h={70} n={3} />;
   return (
     <div className="stack">
-      <div className="row"><h2 style={{ margin: 0 }}>{t("acc.title")}</h2><span className="spacer" /><Link className="button secondary small" href="/more/notices">{t("more.notices")}</Link></div>
+      <div className="row"><span className="spacer" /><Link className="button secondary small" href="/more/notices">{t("more.notices")}</Link></div>
       <div className="muted" style={{ fontSize: "0.85rem" }}>{t("acc.intro")}</div>
       <strong>{t("acc.cases")}</strong>
       {cases.data.length === 0 ? <div className="empty">{t("acc.no_cases")}</div> : (

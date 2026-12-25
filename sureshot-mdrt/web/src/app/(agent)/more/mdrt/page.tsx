@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { inr, Skeleton, useAgent, useLoad } from "@/components/agent/shell";
+import { Dial } from "@/components/agent/graphics";
 import { useI18n } from "@/lib/i18n";
 
 type Progress = { target: number; targetSet: boolean; verified: number; pending: number; verifiedPolicies: number; percent: number; goalPremium: number; goalPercent: number;
@@ -19,18 +20,17 @@ export default function MdrtPage() {
   const current = (criteria.data ?? []).find((c) => c.year === p?.criterionYear) ?? (criteria.data ?? [])[0];
   return (
     <div className="stack">
-      <h2 style={{ margin: 0 }}>{t("mdrt.title")}</h2>
       {!p ? <div className="empty">{t("mdrt.none")}</div> : (
         <>
-          <section className="card stack" style={{ gap: 6 }}>
-            <div className="muted" style={{ fontSize: "0.8rem" }}>{p.targetSet ? t("mdrt.criterion", { year: p.criterionYear ?? "" }) : t("mdrt.no_criterion")}</div>
-            <strong style={{ fontSize: "1.8rem" }}>{p.percent}%</strong>
-            <div className="progress" aria-label={t("mdrt.title")}><span style={{ width: `${Math.min(100, p.percent)}%` }} /></div>
-            <div>{t("mdrt.verified_of", { verified: inr(p.verified), target: inr(p.target) })}</div>
-            {p.targetSet && <div className="muted">{t("mdrt.gap", { gap: inr(p.gap) })}</div>}
-            <span className={`chip ${p.criterionVerified ? "green" : "amber"}`} style={{ alignSelf: "flex-start" }}>{p.criterionVerified ? t("mdrt.criterion_verified") : t("mdrt.criterion_unverified")}</span>
+          <section className="card row" style={{ gap: 16, flexWrap: "nowrap" }}>
+            <Dial percent={p.percent} text={`${p.percent}%`} size={104} />
+            <div className="grow">
+              <strong className="bigline">{p.targetSet ? t("mdrt.gap", { gap: inr(p.gap) }) : t("mdrt.no_criterion")}</strong>
+              {p.targetSet && <div className="sub">{t("mdrt.verified_of", { verified: inr(p.verified), target: inr(p.target) })}</div>}
+              {p.targetSet && <span className={`chip ${p.criterionVerified ? "green" : "amber"}`} style={{ marginTop: 8 }}>{p.criterionVerified ? t("mdrt.criterion_verified") : t("mdrt.criterion_unverified")}</span>}
+            </div>
           </section>
-          <div className="grid-2">
+          <div className="pair wrap">
             <section className="card"><div className="muted" style={{ fontSize: "0.8rem" }}>{t("mdrt.verified")}</div><strong>{inr(p.verified)}</strong><div className="sub">{t("mdrt.policies", { n: p.verifiedPolicies })}</div></section>
             <section className="card"><div className="muted" style={{ fontSize: "0.8rem" }}>{t("mdrt.pending")}</div><strong>{inr(p.pending)}</strong><div className="sub">{t("mdrt.pending_help")}</div></section>
             <section className="card"><div className="muted" style={{ fontSize: "0.8rem" }}>{t("mdrt.run_rate")}</div><strong>{inr(p.runRatePerMonth)}</strong></section>
@@ -49,7 +49,7 @@ export default function MdrtPage() {
           <div className="muted" style={{ fontSize: "0.8rem" }}>{t("mdrt.source")}: {current.source}{current.notes ? ` · ${current.notes}` : ""}</div>
         </section>
       )}
-      <div className="alert" style={{ fontSize: "0.85rem" }}>{t("mdrt.disclaimer")}</div>
+      <div className="muted small-print">{t("mdrt.disclaimer")}</div>
       {on("business_verification") && <Link className="button secondary" href="/plan?tab=business">{t("plan.business")}</Link>}
     </div>
   );

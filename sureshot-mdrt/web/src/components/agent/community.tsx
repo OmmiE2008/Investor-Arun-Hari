@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { ErrorBox } from "@/components/ui";
-import { fmtDate, Sheet, useAgent, useLoad } from "@/components/agent/shell";
+import { Icon } from "@/components/icons";
+import { fmtDate, Sheet, Skeleton, useAgent, useLoad } from "@/components/agent/shell";
 import { Attach } from "@/components/agent/attach";
 import { api, UploadedFile } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
@@ -77,5 +78,46 @@ export function NewPost({ groups, onClose, onDone, edit }: { groups: Group[]; on
         <button className="grow" disabled={body.trim().length < 3 || !agree} onClick={submit}>{t("comm.post")}</button>
       </div>
     </Sheet>
+  );
+}
+
+/** The feed itself, with filters tucked behind one button. */
+export function CommunityFeed() {
+  const { t, locale } = useI18n();
+  const { on } = useAgent();
+  const [kind, setKind] = useState("");
+  const [group, setGroup] = useState("");
+  const [lang, setLang] = useState("");
+  const [filtering, setFiltering] = useState(false);
+  const q = new URLSearchParams();
+  if (kind) q.set("kind", kind);
+  if (group) q.set("groupId", group);
+  if (lang) q.set("locale", lang);
+  const { data, reload } = useLoad<Post[]>(`/v1/community/posts${q.size ? `?${q}` : ""}`);
+  const groups = useLoad<Group[]>(on("groups") ? "/v1/groups" : null);
+  const [writing, setWriting] = useState(false);
+  if (!on("community")) return <div className="empty">{t("common.off_module")}</div>;
+  return (
+    <div className="stack">
+      <div className="actionrow">
+        <button onClick={() => setWriting(true)}><Icon name="plus" size={18} />{t("comm.share")}</button>
+        <button className="secondary" aria-expanded={filtering} aria-label={t("comm.filter")} onClick={() => setFiltering(!filtering)}><Icon name="filter" size={20} />{q.size > 0 && <span className="dot">{q.size}</span>}</button>
+      </div>
+      {filtering && (
+        <div className="card stack" style={{ gap: 10 }}>
+          <div className="pair">
+            <select aria-label={t("comm.filter_kind")} value={kind} onChange={(e) => setKind(e.target.value)}>
+              <option value="">{t("comm.all_kinds")}</option>{KINDS.map((k) => <option key={k} value={k}>{t(`kind.${k}`)}</option>)}
+            </select>
+            <select aria-label={t("comm.filter_group")} value={group} onChange={(e) => setGroup(e.target.value)}>
+              <option value="">{t("comm.all_groups")}</option>{(groups.data ?? []).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+            </select>
+          </div>
+          <label className="check"><input type="checkbox" checked={lang === locale} onChange={(e) => setLang(e.target.checked ? locale : "")} />{t("comm.my_language_only")}</label>
+        </div>
+      )}
+      {!data ? <Skeleton h={90} n={3} /> : data.length === 0 ? <div className="empty">{t("comm.empty")}</div> : data.map((p) => <PostCard key={p.id} p={p} />)}
+      {writing && <NewPost groups={groups.data ?? []} onClose={() => setWriting(false)} onDone={() => { setWriting(false); reload(); }} />}
+    </div>
   );
 }

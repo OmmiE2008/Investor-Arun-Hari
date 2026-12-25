@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ErrorBox } from "@/components/ui";
 import { fmtDate, Skeleton, useAgent, useLoad } from "@/components/agent/shell";
 import { Attach, FileLinks } from "@/components/agent/attach";
+import { Dial } from "@/components/agent/graphics";
+import { Icon, IconSeg } from "@/components/icons";
 import { api, UploadedFile } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 
@@ -18,108 +20,139 @@ type Input = { taskId: string; done?: boolean; value?: number | null; notes?: st
 
 const ist = (offsetDays = 0) => new Date(Date.now() + 5.5 * 3600e3 - offsetDays * 864e5).toISOString().slice(0, 10);
 
-/** A17 Daily tasks: the admin-configured routine for the day, with tick, number, minutes, notes and evidence; saved as a draft and counted in discipline. */
+type Section = Task["section"];
+const SECTIONS: [Section, string][] = [["Morning", "leave"], ["Afternoon", "briefcase"], ["Evening", "moon"]];
+const nowSection = (): Section => { const h = new Date(Date.now() + 5.5 * 3600e3).getUTCHours(); return h < 12 ? "Morning" : h < 17 ? "Afternoon" : "Evening"; };
+const isDone = (x: Task) => (x.completion ?? (x.done ? 1 : 0)) >= 1;
+
+/** A17 Daily tasks: one part of the day at a time. A tick or a number saves by itself; notes and proof open inside the task. */
 export default function TasksPage() {
   const { t, locale } = useI18n();
   const { on, toast } = useAgent();
   const [date, setDate] = useState(ist());
-  const { data, reload, error } = useLoad<Day>(on("daily_execution") ? `/v1/daily/tasks?date=${date}` : null);
-  const [edits, setEdits] = useState<Record<string, Input>>({});
-  const [files, setFiles] = useState<Record<string, UploadedFile[]>>({});
-  const [openNotes, setOpenNotes] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
+  const { data, setData, error } = useLoad<Day>(on("daily_execution") ? `/v1/daily/tasks?date=${date}` : null);
+  const [section, setSection] = useState<Section>(nowSection);
+  const [open, setOpen] = useState<string | null>(null);
   const [err, setErr] = useState<unknown>(null);
-  useEffect(() => { setEdits({}); setFiles({}); }, [date]);
+  // Calls, meetings and so on belong to the daily report. They wait for one deliberate save, so a stray tap never files a report.
+  const [numbers, setNumbers] = useState<Record<string, number>>({});
+  const [busy, setBusy] = useState(false);
+  // Saves run one after another, so quick taps cannot overtake each other.
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const waiting = useRef(0);
+  useEffect(() => { setOpen(null); setErr(null); }, [date, section]);
+  useEffect(() => { setNumbers({}); }, [date]);
   if (!on("daily_execution")) return <div className="empty">{t("common.off_module")}</div>;
-  const edit = (task: Task, patch: Partial<Input>) => setEdits((e) => ({ ...e, [task.id]: { ...(e[task.id] ?? { taskId: task.id }), ...patch } }));
-  const val = (task: Task) => ({ ...task, ...(edits[task.id] ?? {}) }) as Task & Input;
-  async function save() {
-    setSaving(true); setErr(null);
-    try {
-      await api("/v1/daily/tasks", { method: "PUT", json: { date, tasks: Object.values(edits) } });
-      setEdits({}); setFiles({}); toast(t("common.saved")); reload();
-    } catch (e) { setErr(e); } finally { setSaving(false); }
+
+  function save(input: Input, show: (task: Task) => Task) {
+    setData((d) => (d ? { ...d, tasks: d.tasks.map((x) => (x.id === input.taskId ? show(x) : x)) } : d));
+    waiting.current++;
+    const day = date;
+    queue.current = queue.current.then(async () => {
+      try {
+        const fresh = await api<Day>("/v1/daily/tasks", { method: "PUT", json: { date: day, tasks: [input] } });
+        setErr(null);
+        if (--waiting.current === 0) setData((d) => (d?.date === day ? fresh : d));
+      } catch (e) {
+        waiting.current--;
+        setErr(e);
+        const real = await api<Day>(`/v1/daily/tasks?date=${day}`).catch(() => null);
+        if (real) setData((d) => (d?.date === day ? real : d));
+      }
+    });
   }
-  const dirty = Object.keys(edits).length > 0;
+  async function saveNumbers() {
+    setBusy(true);
+    try {
+      await queue.current;
+      setData(await api<Day>("/v1/daily/tasks", { method: "PUT", json: { date, tasks: Object.entries(numbers).map(([taskId, value]) => ({ taskId, value })) } }));
+      setNumbers({}); setErr(null); toast(t("common.saved"));
+    } catch (e) { setErr(e); } finally { setBusy(false); }
+  }
+  const list = (sec: Section) => (data?.tasks ?? []).filter((x) => x.section === sec);
+  const shown = list(section);
+  const finished = (data?.tasks ?? []).filter((x) => x.applicable && isDone(x)).length, all = (data?.tasks ?? []).filter((x) => x.applicable).length;
+  const pct = data?.score ?? 0;
+
   return (
     <div className="stack">
-      <div className="row"><h2 style={{ margin: 0 }}>{t("tasks.title")}</h2><span className="spacer" /><Link className="button secondary small" href="/more/discipline">{t("disc.title")}</Link></div>
-      <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-        {[0, 1, 2, 3, 4, 5, 6].map((d) => <button key={d} className={`small ${date === ist(d) ? "" : "secondary"}`} onClick={() => setDate(ist(d))}>{d === 0 ? t("tasks.today") : fmtDate(ist(d), locale, { weekday: "short", day: "numeric" })}</button>)}
+      <div className="days" role="tablist" aria-label={t("tasks.day")}>
+        {[6, 5, 4, 3, 2, 1, 0].map((d) => (
+          <button key={d} role="tab" aria-selected={date === ist(d)} onClick={() => setDate(ist(d))}>
+            <span>{fmtDate(ist(d), locale, { weekday: "short" })}</span><b>{fmtDate(ist(d), locale, { day: "numeric" })}</b>
+          </button>
+        ))}
       </div>
       <ErrorBox error={error} />
       {!data ? <Skeleton h={60} n={5} /> : (
         <>
-          <section className="card row" style={{ gap: 12 }}>
-            <div className="grow"><div className="muted" style={{ fontSize: "0.8rem" }}>{t("tasks.score")}</div>
-              <strong style={{ fontSize: "1.6rem" }}>{data.score == null ? t("disc.na") : `${data.score}%`}</strong>
-              <div className="muted" style={{ fontSize: "0.78rem" }}>{t("disc.units", { earned: data.earned, possible: data.possible })}</div></div>
-            <span className={`chip ${data.editable ? "green" : ""}`}>{data.editable ? t("tasks.open") : t("tasks.closed")}</span>
-          </section>
-          {!data.editable && <div className="alert">{t("tasks.closed_help")} <Link href="/more/history">{t("hist.request_correction")}</Link></div>}
-          {data.tasks.length === 0 && <div className="empty">{t("tasks.none")}</div>}
-          {(["Morning", "Afternoon", "Evening"] as const).map((sec) => {
-            const list = data.tasks.filter((x) => x.section === sec);
-            if (list.length === 0) return null;
-            return (
-              <section key={sec} className="stack" style={{ gap: 6 }}>
-                <div className="eyebrow">{t(`tasks.${sec}`)}</div>
-                <div className="list">
-                  {list.map((task) => {
-                    const v = val(task);
-                    const disabled = !data.editable || !task.applicable;
-                    return (
-                      <div key={task.id} className="stack" style={{ gap: 6, alignItems: "stretch" }}>
-                        <div className="row" style={{ gap: 10 }}>
-                          {task.type === "Checkbox" || task.type === "Notes" || task.type === "Evidence"
-                            ? <input type="checkbox" aria-label={task.title} style={{ width: 22, height: 22 }} disabled={disabled} checked={!!v.done} onChange={(e) => edit(task, { done: e.target.checked })} />
-                            : null}
-                          <div className="grow">
-                            <div style={{ fontWeight: 600 }}>{task.title}</div>
-                            <div className="sub">
-                              {task.dueTime && <>{t("tasks.due", { time: task.dueTime.slice(0, 5) })} · </>}
-                              {t("tasks.weight", { w: task.weight })}
-                              {task.priority === "High" && <> · <span className="chip red">{t("prio.High")}</span></>}
-                              {task.frequency !== "Daily" && <> · {t(`freq.${task.frequency}`)}</>}
-                              {!task.applicable && <> · {t("tasks.not_applicable")}</>}
-                              {task.completion != null && task.applicable && <> · {Math.round(task.completion * 100)}%</>}
-                            </div>
-                            {task.help && <div className="muted" style={{ fontSize: "0.78rem" }}>{task.help}</div>}
-                          </div>
-                          {(task.type === "Numeric" || task.type === "Duration") && (
-                            <label className="row" style={{ gap: 4 }}>
-                              <input type="number" inputMode="numeric" min={0} style={{ width: 84 }} disabled={disabled} aria-label={task.title}
-                                value={v.value ?? ""} onChange={(e) => edit(task, { value: e.target.value === "" ? null : Number(e.target.value) })} />
-                              <span className="muted" style={{ fontSize: "0.78rem" }}>{task.type === "Duration" ? t("tasks.min") : task.unit ?? ""}{task.target ? ` / ${task.target}` : ""}</span>
-                            </label>
-                          )}
-                        </div>
-                        {task.completedAt && <div className="muted" style={{ fontSize: "0.72rem" }}>✓ {fmtDate(task.completedAt, locale, { hour: "numeric", minute: "2-digit" })}</div>}
-                        {!task.activityCode && (
-                          openNotes === task.id || task.type === "Notes" || task.type === "Evidence" || task.evidenceRequired ? (
-                            <div className="stack" style={{ gap: 6 }}>
-                              <textarea rows={2} disabled={disabled} placeholder={t("tasks.notes")} value={v.notes ?? ""} onChange={(e) => edit(task, { notes: e.target.value })} />
-                              {(task.type === "Evidence" || task.evidenceRequired) && (
-                                <>
-                                  <input disabled={disabled} placeholder={t("tasks.evidence_note")} value={v.evidenceNote ?? ""} onChange={(e) => edit(task, { evidenceNote: e.target.value })} />
-                                  <FileLinks ids={[task.evidenceFileId]} />
-                                  {!disabled && <Attach purpose="evidence" max={1} files={files[task.id] ?? []} onChange={(f) => { setFiles({ ...files, [task.id]: f }); edit(task, { evidenceFileId: f[0]?.id }); }} />}
-                                </>
-                              )}
-                            </div>
-                          ) : (!disabled && <button className="secondary small" style={{ alignSelf: "flex-start" }} onClick={() => setOpenNotes(task.id)}>+ {t("tasks.add_note")}</button>)
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </section>
-            );
-          })}
+          <Link href="/more/discipline" className="card taskhead">
+            <Dial percent={pct} text={data.score == null ? "–" : `${data.score}`} tint={pct >= 80 ? "green" : pct >= 50 ? "amber" : "red"} size={64} />
+            <span className="grow"><strong>{t("tasks.done_of", { n: finished, total: all })}</strong><span className="sub">{data.editable ? t("tasks.autosave") : t("tasks.closed_help")}</span></span>
+            <Icon name="arrow" size={18} />
+          </Link>
+          {!data.editable && <Link href="/more/history" className="button secondary">{t("hist.request_correction")}</Link>}
+          {data.tasks.length === 0 ? <div className="empty">{t("tasks.none")}</div> : (
+            <IconSeg value={section} onChange={setSection} items={SECTIONS.map(([k, icon]) => ({ key: k, icon, label: `${t(`tasks.${k}`)} ${list(k).filter(isDone).length}/${list(k).length}` }))} />
+          )}
           <ErrorBox error={err} />
-          {data.editable && data.tasks.length > 0 && <button style={{ minHeight: 50 }} disabled={!dirty || saving} onClick={save}>{saving ? t("files.uploading") : t("tasks.save")}</button>}
-          <div className="muted" style={{ fontSize: "0.78rem" }}>{t("disc.formula")}</div>
+          <div className="list">
+            {shown.map((task) => <TaskRow key={`${date}${task.id}`} task={task} disabled={!data.editable || !task.applicable} open={open === task.id} onOpen={() => setOpen(open === task.id ? null : task.id)} save={save} number={numbers[task.id]} onNumber={(v) => setNumbers({ ...numbers, [task.id]: v })} onNote={() => toast(t("common.saved"))} />)}
+          </div>
+          {Object.keys(numbers).length > 0 && <div className="savebar"><button disabled={busy} onClick={saveNumbers}>{t("tasks.save_numbers")}</button></div>}
         </>
+      )}
+    </div>
+  );
+}
+
+function TaskRow({ task, disabled, open, onOpen, save, onNote, number: pending, onNumber }: { number?: number; onNumber: (v: number) => void; task: Task; disabled: boolean; open: boolean; onOpen: () => void; save: (i: Input, show: (t: Task) => Task) => void; onNote: () => void }) {
+  const { t, locale } = useI18n();
+  const [notes, setNotes] = useState(task.notes ?? "");
+  const [proof, setProof] = useState(task.evidenceNote ?? "");
+  const [files, setFiles] = useState<UploadedFile[]>([]);
+  const number = task.type === "Numeric" || task.type === "Duration";
+  const step = task.type === "Duration" ? 5 : 1;
+  const wantsProof = task.type === "Evidence" || task.evidenceRequired;
+  const done = isDone(task);
+  const value = pending ?? task.value ?? 0;
+  const set = (next: number) => { const v = Math.max(0, next); if (task.activityCode) onNumber(v); else save({ taskId: task.id, value: v }, (x) => ({ ...x, value: v, completion: x.target ? Math.min(1, v / x.target) : v > 0 ? 1 : 0 })); };
+  const tick = () => save({ taskId: task.id, done: !task.done }, (x) => ({ ...x, done: !x.done, completion: x.done ? 0 : 1 }));
+  const hint = [
+    task.dueTime && t("tasks.due", { time: new Date(`2000-01-01T${task.dueTime}`).toLocaleTimeString(locale === "en" ? "en-IN" : `${locale}-IN`, { hour: "numeric", minute: "2-digit" }) }),
+    task.frequency !== "Daily" && t(`freq.${task.frequency}`), !task.applicable && t("tasks.not_applicable"),
+  ].filter(Boolean).join(", ");
+  return (
+    <div className={`task ${done ? "done" : ""}`}>
+      <div className="taskrow">
+        {!number && <button type="button" role="checkbox" aria-checked={task.done} aria-label={task.title} className="tick" disabled={disabled} onClick={tick}>{task.done && <Icon name="tick" size={18} />}</button>}
+        <button type="button" className="taskname" aria-expanded={open} onClick={onOpen}>
+          <span>{task.title}{task.priority === "High" && !done && <i className="must" title={t("prio.High")} aria-label={t("prio.High")} />}</span><span className="sub">{hint}</span>
+        </button>
+        {number && (
+          <div className="stepper2">
+            <button type="button" aria-label={`-${step} ${task.title}`} disabled={disabled || !value} onClick={() => set(value - step)}><Icon name="minus" size={18} /></button>
+            <span><input inputMode="numeric" aria-label={task.title} disabled={disabled} value={value} onFocus={(e) => e.target.select()} onChange={(e) => set(Number(e.target.value.replace(/[^0-9]/g, "")) || 0)} /><small>{task.target ? `/ ${task.target}` : ""}{task.type === "Duration" ? ` ${t("tasks.min")}` : ""}</small></span>
+            <button type="button" aria-label={`+${step} ${task.title}`} disabled={disabled} onClick={() => set(value + step)}><Icon name="plus" size={18} /></button>
+          </div>
+        )}
+      </div>
+      {open && (
+        <div className="stack taskmore">
+          {task.help && <div className="muted">{task.help}</div>}
+          <div className="muted">{t("tasks.weight", { w: task.weight })}{task.completedAt ? `. ✓ ${fmtDate(task.completedAt, locale, { hour: "numeric", minute: "2-digit" })}` : ""}</div>
+          {!task.activityCode && <>
+            <textarea rows={2} disabled={disabled} aria-label={t("tasks.notes")} placeholder={t("tasks.notes")} value={notes} onChange={(e) => setNotes(e.target.value)} />
+            {wantsProof && <>
+              <input disabled={disabled} aria-label={t("tasks.evidence_note")} placeholder={t("tasks.evidence_note")} value={proof} onChange={(e) => setProof(e.target.value)} />
+              <FileLinks ids={[task.evidenceFileId]} />
+              {!disabled && <Attach purpose="evidence" max={1} files={files} onChange={(f) => { setFiles(f); if (f[0]) save({ taskId: task.id, evidenceFileId: f[0].id }, (x) => ({ ...x, evidenceFileId: f[0].id })); }} />}
+            </>}
+            {!disabled && (notes !== (task.notes ?? "") || proof !== (task.evidenceNote ?? "")) && (
+              <button onClick={() => { save({ taskId: task.id, notes, evidenceNote: proof }, (x) => ({ ...x, notes, evidenceNote: proof })); onNote(); }}>{t("tasks.save_note")}</button>
+            )}
+          </>}
+        </div>
       )}
     </div>
   );

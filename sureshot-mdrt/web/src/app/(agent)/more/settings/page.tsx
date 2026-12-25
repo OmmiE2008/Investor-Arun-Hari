@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ErrorBox } from "@/components/ui";
 import { Skeleton, useAgent, useLoad } from "@/components/agent/shell";
+import { Icon } from "@/components/icons";
 import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 
@@ -20,15 +21,24 @@ export default function SettingsPage() {
   const pr = me.profile;
   const [f, setF] = useState({ fullName: me.fullName, city: pr?.city ?? "", state: pr?.state ?? "", agencyCode: pr?.agencyCode ?? "", branch: pr?.branch ?? "", division: pr?.division ?? "", yearsAsAgent: pr?.yearsAsAgent?.toString() ?? "" });
   const [pw, setPw] = useState({ currentPassword: "", newPassword: "", confirm: "" });
+  // Every switch saves on its own; there is no Save button to miss.
+  async function setPref(next: Prefs) {
+    const before = p;
+    setP(next);
+    try {
+      await api("/v1/me/preferences", { method: "PUT", json: { ...next, quietFrom: next.quietFrom ? next.quietFrom.slice(0, 5) + ":00" : null, quietTo: next.quietTo ? next.quietTo.slice(0, 5) + ":00" : null } });
+      setErr({}); toast(t("common.saved"));
+    } catch (e) { setP(before); setErr({ prefs: e }); }
+  }
   const [err, setErr] = useState<{ prof?: unknown; prefs?: unknown; pw?: unknown }>({});
   return (
     <div className="stack">
-      <h2 style={{ margin: 0 }}>{t("set.title")}</h2>
 
-      <section className="card stack" style={{ gap: 8 }}>
-        <strong>{t("set.profile")}</strong>
+      <details className="fold">
+        <summary><Icon name="person" size={20} />{t("set.profile")}</summary>
+        <div className="stack">
         <label>{t("set.name")}<input value={f.fullName} onChange={(e) => setF({ ...f, fullName: e.target.value })} /></label>
-        <div className="grid-2">
+        <div className="pair wrap">
           <label>{t("set.city")}<input value={f.city} onChange={(e) => setF({ ...f, city: e.target.value })} /></label>
           <label>{t("set.state")}<input value={f.state} onChange={(e) => setF({ ...f, state: e.target.value })} /></label>
           <label>{t("set.agency")}<input value={f.agencyCode} onChange={(e) => setF({ ...f, agencyCode: e.target.value })} /></label>
@@ -41,38 +51,36 @@ export default function SettingsPage() {
         <button onClick={async () => {
           try { await api("/v1/me/profile", { method: "PATCH", json: { ...f, yearsAsAgent: f.yearsAsAgent ? Number(f.yearsAsAgent) : null } }); toast(t("common.saved")); setErr({}); } catch (e) { setErr({ prof: e }); }
         }}>{t("common.save")}</button>
-      </section>
+        </div>
+      </details>
 
-      <section className="card stack" style={{ gap: 8 }}>
-        <strong>{t("set.notifications")}</strong>
+      <details className="fold">
+        <summary><Icon name="bell" size={20} />{t("set.notifications")}</summary>
+        <div className="stack">
         {!p ? <Skeleton h={120} /> : <>
-          <div className="grid-2">
-            <label>{t("set.quiet_from")}<input type="time" value={p.quietFrom?.slice(0, 5) ?? ""} onChange={(e) => setP({ ...p, quietFrom: e.target.value || undefined })} /></label>
-            <label>{t("set.quiet_to")}<input type="time" value={p.quietTo?.slice(0, 5) ?? ""} onChange={(e) => setP({ ...p, quietTo: e.target.value || undefined })} /></label>
+          <div className="pair wrap">
+            <label>{t("set.quiet_from")}<input type="time" value={p.quietFrom?.slice(0, 5) ?? ""} onChange={(e) => setPref({ ...p, quietFrom: e.target.value || undefined })} /></label>
+            <label>{t("set.quiet_to")}<input type="time" value={p.quietTo?.slice(0, 5) ?? ""} onChange={(e) => setPref({ ...p, quietTo: e.target.value || undefined })} /></label>
           </div>
-          <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={p.push} onChange={(e) => setP({ ...p, push: e.target.checked })} />{t("set.push")}</label>
-          <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={p.email} onChange={(e) => setP({ ...p, email: e.target.checked })} />{t("set.email")}</label>
-          <label className="row" style={{ gap: 8 }}><input type="checkbox" checked={p.whatsApp} onChange={(e) => setP({ ...p, whatsApp: e.target.checked })} />{t("set.whatsapp")}</label>
+          <label className="check"><input type="checkbox" checked={p.push} onChange={(e) => setPref({ ...p, push: e.target.checked })} />{t("set.push")}</label>
+          <label className="check"><input type="checkbox" checked={p.email} onChange={(e) => setPref({ ...p, email: e.target.checked })} />{t("set.email")}</label>
+          <label className="check"><input type="checkbox" checked={p.whatsApp} onChange={(e) => setPref({ ...p, whatsApp: e.target.checked })} />{t("set.whatsapp")}</label>
           <div className="muted" style={{ fontSize: "0.78rem" }}>{t("set.whatsapp_help")}</div>
           <div className="eyebrow">{t("set.mute")}</div>
           <div className="row" style={{ flexWrap: "wrap", gap: 6 }}>
             {CATS.map((c) => {
               const muted = p.mutedCategories.includes(c);
-              return <button key={c} className={`small ${muted ? "secondary" : ""}`} aria-pressed={!muted} onClick={() => setP({ ...p, mutedCategories: muted ? p.mutedCategories.filter((x) => x !== c) : [...p.mutedCategories, c] })}>{muted ? "🔕" : "🔔"} {t(`ncat.${c}`)}</button>;
+              return <button key={c} className={`small ${muted ? "secondary" : ""}`} aria-pressed={!muted} onClick={() => setPref({ ...p, mutedCategories: muted ? p.mutedCategories.filter((x) => x !== c) : [...p.mutedCategories, c] })}>{muted ? "🔕" : "🔔"} {t(`ncat.${c}`)}</button>;
             })}
           </div>
           <ErrorBox error={err.prefs} />
-          <button onClick={async () => {
-            try {
-              await api("/v1/me/preferences", { method: "PUT", json: { ...p, quietFrom: p.quietFrom ? p.quietFrom.slice(0, 5) + ":00" : null, quietTo: p.quietTo ? p.quietTo.slice(0, 5) + ":00" : null } });
-              toast(t("common.saved")); prefs.reload(); setErr({});
-            } catch (e) { setErr({ prefs: e }); }
-          }}>{t("common.save")}</button>
         </>}
-      </section>
+        </div>
+      </details>
 
-      <section className="card stack" style={{ gap: 8 }}>
-        <strong>{t("set.password")}</strong>
+      <details className="fold">
+        <summary><Icon name="lock" size={20} />{t("set.password")}</summary>
+        <div className="stack">
         <label>{t("set.current_pw")}<input type="password" autoComplete="current-password" value={pw.currentPassword} onChange={(e) => setPw({ ...pw, currentPassword: e.target.value })} /></label>
         <label>{t("set.new_pw")}<input type="password" autoComplete="new-password" value={pw.newPassword} onChange={(e) => setPw({ ...pw, newPassword: e.target.value })} /></label>
         <label>{t("set.confirm_pw")}<input type="password" autoComplete="new-password" value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} /></label>
@@ -82,7 +90,8 @@ export default function SettingsPage() {
         <button disabled={!pw.currentPassword || pw.newPassword.length < 8 || pw.newPassword !== pw.confirm} onClick={async () => {
           try { await api("/v1/auth/password/change", { method: "POST", json: { currentPassword: pw.currentPassword, newPassword: pw.newPassword } }); setPw({ currentPassword: "", newPassword: "", confirm: "" }); toast(t("set.pw_changed")); setErr({}); } catch (e) { setErr({ pw: e }); }
         }}>{t("set.change_pw")}</button>
-      </section>
+        </div>
+      </details>
 
       <div className="list">
         <Link href="/more/devices" style={{ color: "inherit" }}><div className="grow">{t("more.devices")}</div>›</Link>

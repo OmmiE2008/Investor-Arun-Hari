@@ -8,7 +8,8 @@ import { fmtDate, inr, Sheet, shortInr, Skeleton, useAgent, useLoad } from "@/co
 import { Profile, ProfileView } from "@/components/agent/profile";
 import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
-import { IconSeg } from "@/components/icons";
+import { Dial, Funnel } from "@/components/agent/graphics";
+import { Icon, IconSeg } from "@/components/icons";
 
 const ICONS: Record<string, string> = {"questions": "chat", "community": "users", "calls": "video", "goals": "plan", "business": "briefcase", "profile": "compass", "coach": "sparkle", "courses": "book", "library": "library"};
 
@@ -37,7 +38,7 @@ function Plan() {
     <>
       <IconSeg items={tabs.map(([k, l]) => ({ key: k, label: l, icon: ICONS[k] }))} value={active} onChange={setTab} />
       {active === "goals" && <GoalsTab />}
-      {active === "business" && <BusinessTab />}
+      {active === "business" && <BusinessTab startAdding={params.get("add") === "1"} />}
       {active === "profile" && <ProfileTab />}
     </>
   );
@@ -86,13 +87,22 @@ function GoalsTab() {
     clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => api("/v1/goals/draft", { method: "PUT", json: next }).catch(() => undefined), 600);
   };
-  const usePlan = () => update({ ...values, annual_fyp: target, annual_policies: p.policies, weekly_presentations: p.perWeekPres, weekly_meetings: p.perWeekMeet, daily_prospects: p.perDayProspects });
   const errs = fieldErrors(submitError);
+
+  const shape = { annual_policies: p.policies, weekly_presentations: p.perWeekPres, weekly_meetings: p.perWeekMeet, daily_prospects: p.perDayProspects };
+  // Moving the planner fills the goals straight away. There is nothing to copy across.
+  const replan = (nextTarget: number, nextAvg: number, nextClose: number) => {
+    setTarget(nextTarget); setAvg(nextAvg); setClose(nextClose);
+    const n = plan(nextTarget, nextAvg, nextClose / 10, presentRate, contactRate);
+    update({ ...values, annual_fyp: nextTarget, annual_policies: n.policies, weekly_presentations: n.perWeekPres, weekly_meetings: n.perWeekMeet, daily_prospects: n.perDayProspects });
+  };
+  const goals: Record<string, number> = { annual_fyp: target, ...shape, ...values };
+  const digits = (v: string) => Number(v.replace(/[^0-9]/g, "")) || 0;
 
   async function lock() {
     setSubmitError(null);
     try {
-      await api("/v1/goals/submit", { method: "POST", json: { values, declarationAccepted: agree,
+      await api("/v1/goals/submit", { method: "POST", json: { values: goals, declarationAccepted: agree,
         plan: { annualPremium: target, averagePremium: avg, closeRate: close / 10, presentationRate: presentRate, contactRate } } });
       toast(t("common.saved"));
       reload();
@@ -102,43 +112,49 @@ function GoalsTab() {
   return (
     <div className="stack">
       <section className="card stack">
-        <strong style={{ fontSize: "1.1rem" }}>{t("planner.title")}</strong>
         <label>{t("planner.target")}
-          <input inputMode="numeric" className="big-input" value={target.toLocaleString("en-IN")} onChange={(e) => setTarget(Number(e.target.value.replace(/[^0-9]/g, "")) || 0)} />
+          <input inputMode="numeric" className="big-input" value={target.toLocaleString("en-IN")} onChange={(e) => replan(digits(e.target.value), avg, close)} />
         </label>
-        <div className="row">{[600000, 1200000, 2500000, 5000000].map((v) => <button key={v} className={`small ${target === v ? "" : "secondary"}`} onClick={() => setTarget(v)}>{shortInr(v)}</button>)}</div>
-        <div className="grid-2">
-          <label>{t("planner.avg")}<input inputMode="numeric" value={avg.toLocaleString("en-IN")} onChange={(e) => setAvg(Number(e.target.value.replace(/[^0-9]/g, "")) || 0)} /></label>
-          <label>{t("planner.close")} <strong>{close}</strong>
-            <input type="range" min={1} max={10} value={close} onChange={(e) => setClose(Number(e.target.value))} style={{ padding: 0 }} />
-          </label>
+        <div className="picks">{[600000, 1200000, 2500000, 5000000].map((v) => <button key={v} aria-pressed={target === v} onClick={() => replan(v, avg, close)}>{shortInr(v)}</button>)}</div>
+        <div className="pair">
+          <label>{t("planner.avg_short")}<input inputMode="numeric" value={avg.toLocaleString("en-IN")} onChange={(e) => replan(target, digits(e.target.value), close)} /></label>
+          <label>{t("planner.close_short", { n: close })}
+            <input type="range" min={1} max={10} value={close} onChange={(e) => replan(target, avg, Number(e.target.value))} /></label>
         </div>
-        <div className="alert info stack" style={{ gap: 4 }}>
-          <strong>{t("planner.result")}</strong>
-          <div>• {t("planner.policies", { n: p.policies, m: p.perMonth })}</div>
-          <div>• {t("planner.presentations", { n: p.perWeekPres })}</div>
-          <div>• {t("planner.meetings", { n: p.perWeekMeet })}</div>
-          <div>• {t("planner.prospects", { n: p.perDayProspects })}</div>
-          <div className="muted" style={{ fontSize: "0.8rem" }}>{t("planner.projection")}</div>
-        </div>
-        <button className="secondary" onClick={usePlan}>{t("planner.use")} ↓</button>
       </section>
-
       <section className="card stack">
-        {data.metrics.map((m) => (
-          <label key={m.code}>
-            <span>{name(m)} {m.required && <span style={{ color: "var(--brand)" }}>*</span>} <span className="muted" style={{ fontWeight: 400 }}>({m.unit})</span></span>
-            <input inputMode="numeric" value={values[m.code] !== undefined ? values[m.code].toLocaleString("en-IN") : ""}
-              onChange={(e) => { const n = e.target.value.replace(/[^0-9]/g, ""); const next = { ...values }; if (n === "") delete next[m.code]; else next[m.code] = Number(n); update(next); }} />
-            {errs[m.code] && <span className="field-error">{errs[m.code]}</span>}
-          </label>
-        ))}
-        <label className="check"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />{t("goals.declaration")}</label>
-        <ErrorBox error={submitError} />
-        <button style={{ minHeight: 50 }} disabled={!agree} onClick={lock}>🔒 {t("goals.lock")}</button>
+        <strong>{t("planner.result")}</strong>
+        <GoalFunnel v={goals} />
+        <details open={Object.keys(errs).length > 0 || undefined}>
+          <summary>{t("planner.adjust")}</summary>
+          <div className="pair wrap" style={{ marginTop: 10 }}>
+            {data.metrics.filter((m) => m.code !== "annual_fyp").map((m) => (
+              <label key={m.code}>{name(m)}
+                <input inputMode="numeric" value={goals[m.code] !== undefined ? goals[m.code].toLocaleString("en-IN") : ""} placeholder={m.required ? "" : t("common.optional")}
+                  onChange={(e) => { const next = { ...goals }; if (e.target.value.replace(/[^0-9]/g, "") === "" && !(m.code in shape)) delete next[m.code]; else next[m.code] = digits(e.target.value); update(next); }} />
+                {errs[m.code] && <span className="field-error">{errs[m.code]}</span>}
+              </label>
+            ))}
+          </div>
+        </details>
       </section>
+      <label className="check"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />{t("goals.declaration")}</label>
+      <ErrorBox error={submitError} />
+      <button style={{ minHeight: 50 }} disabled={!agree} onClick={lock}>{t("goals.lock")}</button>
+      <div className="muted small-print">{t("planner.projection")}</div>
     </div>
   );
+}
+
+/** The yearly path from new names to closed policies, drawn on one scale. */
+function GoalFunnel({ v }: { v: Record<string, number> }) {
+  const { t } = useI18n();
+  return <Funnel steps={[
+    { icon: "userplus", tone: "purple", label: t("act.prospects"), value: t("rate.day", { n: v.daily_prospects ?? 0 }), yearly: (v.daily_prospects ?? 0) * 288 },
+    { icon: "handshake", tone: "teal", label: t("act.meetings"), value: t("rate.week", { n: v.weekly_meetings ?? 0 }), yearly: (v.weekly_meetings ?? 0) * 48 },
+    { icon: "present", tone: "amber", label: t("act.presentations"), value: t("rate.week", { n: v.weekly_presentations ?? 0 }), yearly: (v.weekly_presentations ?? 0) * 48 },
+    { icon: "policy", tone: "green", label: t("rate.policies"), value: t("rate.year", { n: v.annual_policies ?? 0 }), yearly: v.annual_policies ?? 0 },
+  ]} />;
 }
 
 function LockedGoals({ data, name, onReset, showReset, closeReset }: { data: Goals; name: (m: Metric) => string; onReset: () => void; showReset: boolean; closeReset: () => void }) {
@@ -146,26 +162,28 @@ function LockedGoals({ data, name, onReset, showReset, closeReset }: { data: Goa
   const v = data.current!;
   const months = v.monthly.annual_fyp ?? [];
   const max = Math.max(1, ...months);
+  const inFunnel = ["annual_fyp", "annual_policies", "weekly_presentations", "weekly_meetings", "daily_prospects"];
+  const rest = data.metrics.filter((m) => !inFunnel.includes(m.code) && v.values[m.code] !== undefined);
+  const start = new Date(v.lockedAt);
   return (
     <div className="stack">
-      <div className="muted">🔒 {t("goals.locked_on", { date: fmtDate(v.lockedAt, locale, { day: "numeric", month: "long", year: "numeric" }), v: v.version })}</div>
-      <div className="list">
-        {data.metrics.filter((m) => v.values[m.code] !== undefined).map((m) => (
-          <div key={m.code}><div className="grow">{name(m)}</div><strong>{m.unit === "₹" ? inr(v.values[m.code]) : v.values[m.code].toLocaleString("en-IN")}</strong></div>
-        ))}
-      </div>
-      {months.length === 12 && (
-        <section className="card">
-          <div className="eyebrow" style={{ marginTop: 0 }}>{t("goals.monthly")}</div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(12, 1fr)", gap: 4, alignItems: "end", height: 90 }}>
-            {months.map((m, i) => <div key={i} title={inr(m)} style={{ background: "var(--brand)", opacity: 0.85, height: `${(100 * m) / max}%`, borderRadius: 4 }} />)}
+      <section className="card stack">
+        <div className="goalhead"><div className="grow"><b>{inr(v.values.annual_fyp ?? 0)}</b><span>{t("goals.year_target")}</span></div><span className="chip green"><Icon name="lock" size={14} />{t("goals.locked")}</span></div>
+        <GoalFunnel v={v.values} />
+        {rest.map((m) => <div key={m.code} className="row"><span className="grow">{name(m)}</span><b>{v.values[m.code].toLocaleString("en-IN")}</b></div>)}
+      </section>
+      {months.length === 12 && Math.min(...months) !== max && (
+        <section className="card stack" style={{ gap: 8 }}>
+          <strong>{t("goals.monthly")}</strong>
+          <div className="months">
+            {months.map((m, i) => <div key={i} title={inr(m)}><i style={{ height: `${(100 * m) / max}%` }} /><span>{new Date(start.getFullYear(), start.getMonth() + i, 1).toLocaleDateString(locale === "en" ? "en-IN" : `${locale}-IN`, { month: "narrow" })}</span></div>)}
           </div>
         </section>
       )}
       {data.pendingReset ? <div className="alert info">{t("goals.pending")}</div> : <button className="secondary" onClick={onReset}>{t("goals.request_change")}</button>}
       {showReset && <ResetSheet data={data} name={name} onClose={closeReset} />}
       <GoalHistory data={data} name={name} />
-      <div className="muted" style={{ fontSize: "0.78rem" }}>{t("goals.not_mdrt")}</div>
+      <div className="muted small-print">{t("goals.locked_on", { date: fmtDate(v.lockedAt, locale, { day: "numeric", month: "long", year: "numeric" }), v: v.version })}. {t("goals.not_mdrt")}</div>
     </div>
   );
 }
@@ -216,32 +234,21 @@ function ResetSheet({ data, name, onClose }: { data: Goals; name: (m: Metric) =>
 type Biz = { id: string; date: string; policyNumber: string; customerInitials: string; planName: string; firstYearPremium: number; status: "Pending" | "Verified" | "Rejected"; note?: string };
 type Today = { progress?: { target: number; targetSet: boolean; verified: number; pending: number; percent: number; goalPremium: number; goalPercent: number } };
 
-function BusinessTab() {
+function BusinessTab({ startAdding }: { startAdding: boolean }) {
   const { t, locale } = useI18n();
   const { toast } = useAgent();
   const list = useLoad<Biz[]>("/v1/business");
   const today = useLoad<Today>("/v1/today");
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(startAdding);
   const p = today.data?.progress;
   return (
     <div className="stack">
-      {p && (
-        <section className="card stack">
-          {p.targetSet ? (
-            <>
-              <div className="row"><strong>{t("stat.mdrt")}</strong><span className="spacer" /><strong>{p.percent}%</strong></div>
-              <div className="bar green"><div style={{ width: `${p.percent}%` }} /></div>
-              <div className="muted">{inr(p.verified)} / {inr(p.target)} {t("stat.verified")}</div>
-            </>
-          ) : <div className="muted">{t("stat.mdrt_unset")}</div>}
-          {p.goalPremium > 0 && (
-            <>
-              <div className="row"><strong>{t("stat.goal")}</strong><span className="spacer" /><strong>{p.goalPercent}%</strong></div>
-              <div className="bar"><div style={{ width: `${p.goalPercent}%` }} /></div>
-              <div className="muted">{inr(p.verified)} / {inr(p.goalPremium)}</div>
-            </>
-          )}
-          {p.pending > 0 && <div className="muted">{t("stat.pending", { amount: inr(p.pending) })}</div>}
+      {p && (p.targetSet || p.goalPremium > 0 || p.pending > 0) && (
+        <section className="card stack" style={{ gap: 12 }}>
+          {([p.targetSet && ["stat.mdrt", p.percent, p.target], p.goalPremium > 0 && ["stat.goal", p.goalPercent, p.goalPremium]].filter(Boolean) as [string, number, number][]).map(([k, percent, of]) => (
+            <div key={k} className="row" style={{ gap: 14, flexWrap: "nowrap" }}><Dial percent={percent} text={`${percent}%`} size={64} /><div className="grow"><strong>{t(k)}</strong><div className="sub">{t("mdrt.verified_of", { verified: inr(p.verified), target: inr(of) })}</div></div></div>
+          ))}
+          {p.pending > 0 && <div className="sub">{t("stat.pending", { amount: inr(p.pending) })}</div>}
         </section>
       )}
       <button style={{ minHeight: 50 }} onClick={() => setAdding(true)}>+ {t("biz.add")}</button>

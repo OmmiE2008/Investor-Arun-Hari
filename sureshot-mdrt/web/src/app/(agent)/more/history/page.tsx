@@ -2,12 +2,14 @@
 
 import { useMemo, useState } from "react";
 import { ErrorBox } from "@/components/ui";
-import { fmtDate, Sheet, Skeleton, useAgent, useLoad } from "@/components/agent/shell";
+import { Icon } from "@/components/icons";
+import { fmtDate, Sheet, shortInr, Skeleton, useAgent, useLoad } from "@/components/agent/shell";
 import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 
 type Report = { id: string; date: string; programmeDay: number; values: Record<string, number>; note?: string; status: "OnTime" | "Late" | "Corrected" | string; submittedAt: string; editable: boolean };
 type Correction = { id: string; date: string; proposed: Record<string, number>; current?: Record<string, number>; reason: string; status: "Pending" | "Approved" | "Rejected"; decisionNote?: string; requestedAt?: string };
+const CODE_ICON: Record<string, string> = { calls: "phone", prospects: "userplus", meetings: "handshake", presentations: "present", followups: "chat", policies: "policy", premium: "rupee" };
 const CODES = ["calls", "prospects", "meetings", "presentations", "followups", "policies", "premium"];
 
 /** A18 Activity history and A39 My reports: past reports with late markers and filters, weekly and monthly summaries, a download, and correction requests. */
@@ -45,24 +47,29 @@ export default function HistoryPage() {
     const blob = new Blob(["﻿" + rows.map((r) => r.join(",")).join("\n")], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `my-reports-${days}d.csv`; a.click(); URL.revokeObjectURL(a.href);
   }
-  const summary = (v: Record<string, number>) => CODES.filter((c) => v[c]).map((c) => `${t(`act.${c}`)} ${c === "premium" ? "₹" + Math.round(v[c]).toLocaleString("en-IN") : v[c]}`).join(" · ") || t("hist.nothing");
+  const summary = (v: Record<string, number>) => {
+    const some = CODES.filter((c) => v[c]);
+    return some.length === 0 ? t("hist.nothing") : (
+      <span className="tally">{some.map((c) => <span key={c} title={t(`act.${c}`)} aria-label={`${t(`act.${c}`)} ${v[c]}`}><Icon name={CODE_ICON[c]} size={16} />{c === "premium" ? shortInr(v[c]) : v[c]}</span>)}</span>
+    );
+  };
   return (
     <div className="stack">
-      <div className="row"><h2 style={{ margin: 0 }}>{t("hist.title")}</h2><span className="spacer" /><button className="secondary small" disabled={!reports.data?.length} onClick={download}>⬇ {t("hist.download")}</button></div>
       <div className="seg" role="tablist">
         {(["days", "weeks", "months"] as const).map((v) => <button key={v} role="tab" aria-selected={view === v} className={view === v ? "on" : ""} onClick={() => setView(v)}>{t(`hist.${v}`)}</button>)}
       </div>
-      <div className="grid-2">
+      <div className="filters">
         <select aria-label={t("hist.period")} value={days} onChange={(e) => setDays(Number(e.target.value))}>{[7, 30, 90, 365].map((d) => <option key={d} value={d}>{t("hist.last_days", { n: d })}</option>)}</select>
         {view === "days" && <select aria-label={t("hist.status")} value={filter} onChange={(e) => setFilter(e.target.value)}><option value="all">{t("hist.all")}</option><option value="ontime">{t("cal.reported")}</option><option value="late">{t("cal.late")}</option></select>}
+        <button className="secondary" disabled={!reports.data?.length} aria-label={t("hist.download")} onClick={download}><Icon name="download" size={20} /></button>
       </div>
       {!reports.data ? <Skeleton h={60} n={4} /> : view === "days" ? (
         list.length === 0 ? <div className="empty">{t("hist.none")}</div> : (
           <div className="list">
             {list.map((r) => (
               <div key={r.id}>
-                <div className="grow"><div style={{ fontWeight: 600 }}>{fmtDate(r.date, locale, { weekday: "short", day: "numeric", month: "short" })} · {t("hist.day", { n: r.programmeDay })}</div><div className="sub">{summary(r.values)}</div></div>
-                <span className={`chip ${r.status === "Late" ? "amber" : r.status === "Corrected" ? "" : "green"}`}>{r.status === "Late" ? t("cal.late") : r.status === "Corrected" ? t("hist.corrected") : t("hist.on_time")}</span>
+                <div className="grow"><div style={{ fontWeight: 600 }}>{fmtDate(r.date, locale, { weekday: "short", day: "numeric", month: "short" })}</div><div className="sub">{summary(r.values)}</div></div>
+                {r.status !== "Late" && r.status !== "Corrected" ? <span className="glyph green" role="img" aria-label={t("hist.on_time")}><Icon name="check" size={20} /></span> : <span className={`chip ${r.status === "Late" ? "amber" : ""}`}>{r.status === "Late" ? t("cal.late") : t("hist.corrected")}</span>}
                 {!r.editable && <button className="secondary small" onClick={() => { setCorrecting(r); setVals(Object.fromEntries(CODES.map((c) => [c, String(r.values[c] ?? "")]))); setReason(""); }}>{t("hist.correct")}</button>}
               </div>
             ))}
@@ -74,8 +81,8 @@ export default function HistoryPage() {
         </div>
       )}
       <section className="stack" style={{ gap: 6 }}>
-        <strong>{t("hist.corrections")}</strong>
-        {(corrections.data ?? []).length === 0 ? <div className="empty">{t("hist.no_corrections")}</div> : (
+        {(corrections.data ?? []).length > 0 && <strong>{t("hist.corrections")}</strong>}
+        {(corrections.data ?? []).length > 0 && (
           <div className="list">
             {(corrections.data ?? []).map((c) => (
               <div key={c.id}><div className="grow"><div style={{ fontWeight: 600 }}>{fmtDate(c.date, locale)}</div><div className="sub">{c.reason}{c.decisionNote ? ` · ${c.decisionNote}` : ""}</div></div>
@@ -87,7 +94,7 @@ export default function HistoryPage() {
       {correcting && (
         <Sheet title={t("hist.request_correction")} onClose={() => setCorrecting(null)}>
           <div className="muted" style={{ fontSize: "0.85rem" }}>{fmtDate(correcting.date, locale, { weekday: "long", day: "numeric", month: "long" })} · {t("hist.correction_help")}</div>
-          <div className="grid-2">
+          <div className="pair wrap">
             {CODES.map((c) => <label key={c}>{t(`act.${c}`)}<input type="number" min={0} inputMode="numeric" value={vals[c] ?? ""} onChange={(e) => setVals({ ...vals, [c]: e.target.value })} /></label>)}
           </div>
           <label>{t("hist.reason")}<textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} /></label>

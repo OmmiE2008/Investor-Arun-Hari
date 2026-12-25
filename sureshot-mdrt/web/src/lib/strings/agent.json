@@ -132,12 +132,12 @@
     "लक्ष्य"
   ],
   "perf.to_green": [
-    "{n} points to turn green",
-    "हरा होने के लिए {n} अंक"
+    "{n} more to turn green.",
+    "हरा होने के लिए {n} और।"
   ],
   "perf.to_orange": [
-    "{n} points to reach orange",
-    "नारंगी तक पहुँचने के लिए {n} अंक"
+    "{n} more to reach orange.",
+    "नारंगी तक पहुँचने के लिए {n} और।"
   ],
   "perf.tip.discipline": [
     "Report before the cut-off every day this week.",
@@ -176,16 +176,16 @@
     "आज की गतिविधि"
   ],
   "report.save": [
-    "Save report",
-    "रिपोर्ट सहेजें"
+    "Send report",
+    "रिपोर्ट भेजें"
   ],
   "report.tap_hint": [
     "Tap a tile to add one. Then tap Save.",
     "एक जोड़ने के लिए टाइल पर टैप करें। फिर सहेजें दबाएँ।"
   ],
   "report.saved": [
-    "Saved. You can change it until {time}.",
-    "सहेज लिया। आप {time} तक बदल सकते हैं।"
+    "Report sent. You can change it until {time}.",
+    "रिपोर्ट भेज दी गई। {time} तक बदल सकते हैं।"
   ],
   "report.off": [
     "Day off today. Nothing to report.",
@@ -204,8 +204,8 @@
     "कॉल"
   ],
   "act.prospects": [
-    "New prospects",
-    "नए संभावित ग्राहक"
+    "Prospects",
+    "संभावित ग्राहक"
   ],
   "act.meetings": [
     "Meetings",
@@ -216,12 +216,12 @@
     "प्रेज़ेंटेशन"
   ],
   "act.policies": [
-    "Policies closed",
-    "पॉलिसी पूरी"
+    "Policies",
+    "पॉलिसियाँ"
   ],
   "act.premium": [
-    "Premium (₹)",
-    "प्रीमियम (₹)"
+    "Premium",
+    "प्रीमियम"
   ],
   "stat.discipline": [
     "Discipline",
@@ -404,8 +404,8 @@
     "अपना साल योजना बनाएँ"
   ],
   "planner.target": [
-    "Annual first-year premium target (₹)",
-    "वार्षिक प्रथम वर्ष प्रीमियम लक्ष्य (₹)"
+    "Premium you want to sell this year (₹)",
+    "इस साल कितना प्रीमियम बेचना है (₹)"
   ],
   "planner.avg": [
     "Average premium per policy (₹)",
@@ -416,8 +416,8 @@
     "10 प्रेज़ेंटेशन में से कितनी पॉलिसी बनती हैं?"
   ],
   "planner.result": [
-    "To reach this you need about:",
-    "इसे पाने के लिए आपको लगभग चाहिए:"
+    "What that takes",
+    "इसके लिए क्या करना होगा"
   ],
   "planner.policies": [
     "{n} policies a year ({m} a month)",
@@ -2826,5 +2826,145 @@
   "report.sent": [
     "Thank you. A moderator will look at it.",
     "धन्यवाद। मॉडरेटर इसे देखेंगे।"
+  ],
+  "home.quick": [
+    "Shortcuts",
+    "शॉर्टकट"
+  ],
+  "home.year_done": [
+    "Year completed",
+    "साल पूरा हुआ"
+  ],
+  "report.unsaved": [
+    "Not sent yet",
+    "अभी भेजा नहीं"
+  ],
+  "report.closes": [
+    "Send by {time}",
+    "{time} तक भेजें"
+  ],
+  "more.g_progress": [
+    "My progress",
+    "मेरी प्रगति"
+  ],
+  "more.g_together": [
+    "Practise and take part",
+    "अभ्यास और भागीदारी"
+  ],
+  "more.g_account": [
+    "My account",
+    "मेरा खाता"
+  ],
+  "more.policies": [
+    "Policies",
+    "नीतियाँ"
+  ],
+  "tasks.day": [
+    "Day",
+    "दिन"
+  ],
+  "tasks.done_of": [
+    "{n} of {total} done",
+    "{total} में से {n} पूरे"
+  ],
+  "tasks.autosave": [
+    "Ticks save by themselves.",
+    "टिक अपने आप सेव होते हैं।"
+  ],
+  "tasks.save_note": [
+    "Save note",
+    "नोट सेव करें"
+  ],
+  "tasks.save_numbers": [
+    "Save my numbers",
+    "मेरे आँकड़े सेव करें"
+  ],
+  "disc.times": [
+    "{n} times",
+    "{n} बार"
+  ],
+  "common.more_n": [
+    "Show {n} more",
+    "{n} और दिखाएँ"
+  ],
+  "planner.avg_short": [
+    "Average premium (₹)",
+    "औसत प्रीमियम (₹)"
+  ],
+  "planner.close_short": [
+    "Sales from 10 presentations: {n}",
+    "10 प्रेज़ेंटेशन में बिक्री: {n}"
+  ],
+  "planner.adjust": [
+    "Change these numbers myself",
+    "ये आँकड़े खुद बदलें"
+  ],
+  "rate.day": [
+    "{n} a day",
+    "रोज़ {n}"
+  ],
+  "rate.week": [
+    "{n} a week",
+    "हफ़्ते में {n}"
+  ],
+  "rate.year": [
+    "{n} a year",
+    "साल में {n}"
+  ],
+  "rate.policies": [
+    "Policies",
+    "पॉलिसियाँ"
+  ],
+  "goals.year_target": [
+    "First-year premium this year",
+    "इस साल का प्रथम वर्ष प्रीमियम"
+  ],
+  "goals.locked": [
+    "Locked",
+    "लॉक"
+  ],
+  "mentor.question_hint": [
+    "Type your question. For example: a client says LIC returns are too low. What do I say?",
+    "अपना सवाल लिखें। जैसे: ग्राहक कहता है LIC का रिटर्न कम है। मैं क्या कहूँ?"
+  ],
+  "mentor.topic": [
+    "Topic",
+    "विषय"
+  ],
+  "mentor.reply_time": [
+    "When do you need a reply?",
+    "जवाब कब चाहिए?"
+  ],
+  "mentor.reply_normal": [
+    "Within 2 days",
+    "2 दिन में"
+  ],
+  "mentor.reply_urgent": [
+    "Urgent, 4 working hours",
+    "ज़रूरी, 4 कार्य घंटे"
+  ],
+  "comm.filter": [
+    "Filter posts",
+    "पोस्ट फ़िल्टर करें"
+  ],
+  "quick.policy": [
+    "Add policy",
+    "पॉलिसी जोड़ें"
+  ],
+  "quick.tasks": [
+    "Tasks",
+    "काम"
+  ],
+  "quick.coach": [
+    "Ask coach",
+    "कोच से पूछें"
+  ],
+  "quick.mentor": [
+    "Ask mentor",
+    "मेंटर से पूछें"
+  ],
+  "ach.earned_of": [
+    "{n} of {total} earned",
+    "{total} में से {n} मिले"
   ]
 }

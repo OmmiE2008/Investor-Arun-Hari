@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
-import { IconSeg } from "@/components/icons";
+import { Icon, IconSeg } from "@/components/icons";
 import { ErrorBox } from "@/components/ui";
 import { fmtDate, Skeleton, useAgent, useLoad } from "@/components/agent/shell";
 import { api } from "@/lib/api";
@@ -63,9 +63,9 @@ function Coach() {
   const quick = [t("coach.q1"), t("coach.q2"), t("coach.q3")];
   return (
     <section className="card stack">
-      <form onSubmit={ask} className="stack" style={{ gap: 8 }}>
-        <label>{t("learn.coach")}<input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("learn.coach_hint")} /></label>
-        <button disabled={busy || !q.trim()}>{t("learn.coach")}</button>
+      <form onSubmit={ask} className="askbar">
+        <input value={q} onChange={(e) => setQ(e.target.value)} aria-label={t("learn.coach")} placeholder={t("learn.coach_hint")} enterKeyHint="send" />
+        <button disabled={busy || !q.trim()} aria-label={t("learn.coach")}><Icon name="send" size={20} /></button>
       </form>
       {!a && (
         <div className="stack" style={{ gap: 6 }}>

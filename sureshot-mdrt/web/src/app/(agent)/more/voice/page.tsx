@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { ErrorBox } from "@/components/ui";
+import { Icon } from "@/components/icons";
 import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 
@@ -44,12 +45,12 @@ export default function VoiceReportPage() {
         <div className="alert">{report.notice}</div>
         <div className="bubble me">{report.transcript}</div>
         <strong>{t("voice.check")}</strong>
-        {CODES.map((c) => (
-          <label key={c} className="row" style={{ gap: 8 }}>
-            <span style={{ width: 140 }}>{t(`act.${c}`) !== `act.${c}` ? t(`act.${c}`) : c}</span>
+        <div className="pair">{CODES.map((c) => (
+          <label key={c}>
+            <span>{t(`act.${c}`) !== `act.${c}` ? t(`act.${c}`) : c}</span>
             <input type="number" min={0} inputMode="decimal" value={values[c] ?? ""} onChange={(e) => setValues({ ...values, [c]: e.target.value })} />
           </label>
-        ))}
+        ))}</div>
         <ErrorBox error={error} />
         <div className="row">
           <button onClick={async () => {
@@ -67,9 +68,9 @@ export default function VoiceReportPage() {
   return (
     <div className="stack">
       <p className="muted" style={{ margin: 0 }}>{t("voice.intro")}</p>
-      <label className="row" style={{ gap: 8, alignItems: "flex-start" }}><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /><span>{t("voice.consent")}</span></label>
+      <label className="check"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /><span>{t("voice.consent")}</span></label>
       {Speech ? (
-        <button disabled={!consent} className={listening ? "secondary" : ""} onClick={() => (listening ? rec.current?.stop() : start())}>{listening ? t("voice.stop") : t("voice.record")}</button>
+        <button disabled={!consent} className={`mic ${listening ? "live" : ""}`} onClick={() => (listening ? rec.current?.stop() : start())}><span><Icon name="mic" size={40} /></span>{listening ? t("voice.stop") : t("voice.record")}</button>
       ) : <div className="alert">{t("voice.no_mic")}</div>}
       <label className="stack" style={{ gap: 4 }}>
         <span>{t("voice.transcript")}</span>

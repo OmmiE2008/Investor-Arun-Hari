@@ -15,7 +15,6 @@ export default function GroupsPage() {
   if (!data) return <Skeleton h={70} n={3} />;
   return (
     <div className="stack">
-      <h2 style={{ margin: 0 }}>{t("groups.title")}</h2>
       {data.length === 0 && <div className="empty">{t("groups.none")}</div>}
       <div className="list">
         {data.map((g) => {
