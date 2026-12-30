@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../app_state.dart';
+import '../feedback.dart';
 
 /// Webinars: register, join inside the window, watch recordings and rate sessions.
 class WebinarsScreen extends StatelessWidget {
@@ -34,7 +35,7 @@ class _WebinarList extends StatelessWidget {
           try {
             await fn();
           } catch (e) {
-            if (context.mounted) toast(context, errorText(e, s));
+            if (context.mounted) toast(context, errorText(e, s), cue: Cue.error);
           }
           await reload();
         }

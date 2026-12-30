@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../api.dart';
 import '../app_state.dart';
+import '../feedback.dart';
 import '../graphics.dart';
 import 'voice.dart';
 
@@ -59,20 +61,37 @@ class _ReportFormState extends State<ReportForm> {
 
   Future<void> save(AppState s) async {
     setState(() => busy = true);
+    final v = {...values, 'premium': num.tryParse(premium.text.replaceAll(',', '')) ?? 0};
+    final date = widget.today['today'] as String;
     try {
-      final v = {...values, 'premium': num.tryParse(premium.text.replaceAll(',', '')) ?? 0};
-      await s.api.put('/v1/daily/report', {'date': widget.today['today'], 'values': v});
-      if (mounted) toast(context, s.t('report.saved', {'time': _deadline(context)}));
+      final r = await s.api.put('/v1/daily/report', {'date': date, 'values': v});
+      final award = r is Map ? r['award'] as Map? : null;
+      final won = ((award?['points'] as num?) ?? 0) > 0 ? ' ${s.t('pts.earned', {'n': award!['points']})}' : '';
+      final targets = (widget.today['targets'] as Map?) ?? const {};
+      final counted = activities.where((k) => ((targets[k] as num?) ?? 0) > 0);
+      final hit = counted.isNotEmpty && counted.every((k) => (v[k] ?? 0) >= (targets[k] as num));
+      final level = award?['newLevel'] as String?;
+      if (mounted) {
+        toast(context, (level != null ? s.t('pts.new_level', {'level': s.t('level.$level')}) : hit ? s.t('report.all_hit') : s.t('report.saved', {'time': _deadline(context)})) + won, cue: hit || level != null ? Cue.celebrate : Cue.success);
+      }
       s.reportDraft = null;
+      await s.dropReport(date);
+      s.loadPoints();
       await widget.onSaved();
+    } on ApiException catch (e) {
+      // Without internet the report waits on the phone and goes out by itself.
+      final kept = e.status == 0 && await s.keepReport(date, v);
+      if (mounted) toast(context, kept ? s.t('report.kept') : errorText(e, s), cue: kept ? Cue.notify : Cue.error);
     } catch (e) {
-      if (mounted) toast(context, errorText(e, s));
+      if (mounted) toast(context, errorText(e, s), cue: Cue.error);
     } finally {
       if (mounted) setState(() => busy = false);
     }
   }
 
   void change(AppState s, String k, num by) {
+    final target = ((widget.today['targets'] as Map?)?[k] as num?) ?? 0, before = values[k] ?? 0;
+    Cues.play(target > 0 && before < target && before + by >= target ? Cue.success : Cue.tap);
     setState(() {
       active = k;
       values[k] = ((values[k] ?? 0) + by).clamp(0, 9999);
@@ -81,6 +100,8 @@ class _ReportFormState extends State<ReportForm> {
   }
 
   void keep(AppState s) => s.reportDraft = (date: widget.today['today'] as String, values: {...values, 'premium': num.tryParse(premium.text.replaceAll(',', '')) ?? 0});
+
+  bool _same(Map<String, num>? kept) => kept != null && activities.every((k) => (kept[k] ?? 0) == (values[k] ?? 0)) && (kept['premium'] ?? 0) == (num.tryParse(premium.text.replaceAll(',', '')) ?? 0);
 
   bool get dirty {
     final saved = (widget.today['today_Values'] as Map?) ?? const {};
@@ -94,7 +115,8 @@ class _ReportFormState extends State<ReportForm> {
     final targets = (widget.today['targets'] as Map?) ?? const {};
     final sent = widget.today['reportState'] == 'done' && !dirty;
     final deadline = DateTime.tryParse((widget.today['deadline'] as String?) ?? '')?.toLocal();
-    final state = sent ? s.t('cal.reported') : dirty || deadline == null ? (dirty ? s.t('report.unsaved') : '') : s.t('report.closes', {'time': TimeOfDay.fromDateTime(deadline).format(context)});
+    final waiting = dirty && _same(s.waiting[widget.today['today']]);
+    final state = waiting ? s.t('report.waiting') : sent ? s.t('cal.reported') : dirty || deadline == null ? (dirty ? s.t('report.unsaved') : '') : s.t('report.closes', {'time': TimeOfDay.fromDateTime(deadline).format(context)});
     final color = bandColor(s.band);
     Widget tile(String k) {
       final v = values[k] ?? 0, target = (targets[k] as num?) ?? 0;
@@ -169,7 +191,7 @@ class _ReportFormState extends State<ReportForm> {
             OutlinedButton(key: const Key('plus5'), style: _small, onPressed: () => change(s, active, 5), child: Row(children: [const Text('+5 '), Icon(activityIcons[active]!.$1, size: 18, semanticLabel: s.t('act.$active'))])),
             const SizedBox(width: 8),
             Expanded(child: FilledButton(
-              onPressed: busy || sent ? null : () => save(s),
+              onPressed: busy || sent || waiting ? null : () => save(s),
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48), backgroundColor: color),
               child: Text(sent ? s.t('common.saved') : s.t('report.save')),
             )),

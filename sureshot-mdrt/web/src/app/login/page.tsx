@@ -4,7 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Brand, ErrorBox } from "@/components/ui";
-import { api, getMe, routeForStep, SessionResponse, setSession } from "@/lib/api";
+import { api, deviceName, getMe, routeForStep, SessionResponse, setSession } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 
 export default function LoginPage() {
@@ -31,10 +31,10 @@ export default function LoginPage() {
     setError(null);
     try {
       if (mfaToken) {
-        await finish(await api<SessionResponse>("/v1/auth/mfa/verify", { method: "POST", json: { mfaToken, code, deviceName: navigator.userAgent.slice(0, 100) } }));
+        await finish(await api<SessionResponse>("/v1/auth/mfa/verify", { method: "POST", json: { mfaToken, code, deviceName: deviceName() } }));
         return;
       }
-      const s = await api<SessionResponse>("/v1/auth/login", { method: "POST", json: { identifier, password, locale, deviceName: navigator.userAgent.slice(0, 100) } });
+      const s = await api<SessionResponse>("/v1/auth/login", { method: "POST", json: { identifier, password, locale, deviceName: deviceName() } });
       if (s.status === "mfa_required") setMfaToken(s.mfaToken!);
       else await finish(s);
     } catch (err) {

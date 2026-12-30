@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
+import '../feedback.dart';
 
 /// Ask for a copy of your data, a correction, or deletion of your account (DPDP Act rights).
 class PrivacyScreen extends StatefulWidget {
@@ -44,7 +45,7 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
                 setState(() => kind = null);
                 await reload();
               } catch (e) {
-                if (context.mounted) toast(context, errorText(e, s));
+                if (context.mounted) toast(context, errorText(e, s), cue: Cue.error);
               }
             }, child: Text(s.t('privacy.send'))),
           ],
@@ -57,7 +58,9 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
                   ? TextButton(onPressed: () async {
                       try {
                         await s.api.post('/v1/me/privacy-requests/${r['id']}/cancel');
-                      } catch (_) {}
+                      } catch (e) {
+        if (context.mounted) toast(context, errorText(e, s), cue: Cue.error);
+      }
                       await reload();
                     }, child: Text(s.t('privacy.cancel')))
                   : r['canDownload'] == true

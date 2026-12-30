@@ -105,7 +105,7 @@ const COUNTED = ACTIVITIES.filter((k) => k !== "premium");
 /** Tap a tile to add one. The bar under the tiles corrects the tile you touched last or adds five at once. Unsaved taps survive closing the app. */
 function ReportCard({ data, time, userId, onSaved }: { data: Today; time: string; userId: string; onSaved: () => void }) {
   const { t } = useI18n();
-  const { on, toast, refreshPoints } = useAgent();
+  const { on, toast } = useAgent();
   const saved = useMemo(() => data.today_Values ?? {}, [data.today_Values]);
   const draftKey = `report:${userId}:${data.today}`;
   const [values, setValues] = useState<Record<string, number>>(saved);
@@ -117,10 +117,10 @@ function ReportCard({ data, time, userId, onSaved }: { data: Today; time: string
   const [kept, setKept] = useState(false);
   useEffect(() => {
     setKept(!!waiting(userId)[data.today]);
-    const sent = (e: Event) => { setKept(false); if ((e as CustomEvent<{ sent: boolean }>).detail.sent) try { localStorage.removeItem(draftKey); } catch { /* storage may be blocked */ } onSaved(); refreshPoints(); };
+    const sent = (e: Event) => { setKept(false); if ((e as CustomEvent<{ sent: boolean }>).detail.sent) try { localStorage.removeItem(draftKey); } catch { /* storage may be blocked */ } onSaved(); };
     window.addEventListener(REPORT_SENT, sent);
     return () => window.removeEventListener(REPORT_SENT, sent);
-  }, [userId, data.today, draftKey, onSaved, refreshPoints]);
+  }, [userId, data.today, draftKey, onSaved]);
   useEffect(() => {
     let draft: Record<string, number> | null = null;
     try { draft = JSON.parse(localStorage.getItem(draftKey) ?? "null"); } catch { /* storage may be blocked */ }
@@ -151,8 +151,7 @@ function ReportCard({ data, time, userId, onSaved }: { data: Today; time: string
         setParty(true); setTimeout(() => setParty(false), 2400);
         toast(r?.award?.newLevel ? t("pts.new_level", { level: t(`level.${r.award.newLevel}`) }) + won : t("report.all_hit") + won, "celebrate");
       } else toast(t("report.saved", { time }) + won);
-      refreshPoints();
-      onSaved();
+      window.dispatchEvent(new CustomEvent(REPORT_SENT, { detail: { sent: true } }));
     } catch (e) {
       if (isOffline(e) && keepReport(userId, data.today, values)) { setKept(true); toast(t("report.kept"), "notify"); }
       else setError(e);

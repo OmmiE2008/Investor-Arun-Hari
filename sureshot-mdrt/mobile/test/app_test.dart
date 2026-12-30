@@ -10,11 +10,14 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:sureshot_mdrt/api.dart';
 import 'package:sureshot_mdrt/app_state.dart';
+import 'package:sureshot_mdrt/feedback.dart';
 import 'package:sureshot_mdrt/i18n.dart';
 import 'package:sureshot_mdrt/main.dart';
 import 'package:sureshot_mdrt/screens/business.dart';
 import 'package:sureshot_mdrt/screens/programme.dart';
+import 'package:sureshot_mdrt/screens/notifications.dart';
 import 'package:sureshot_mdrt/screens/report.dart';
+import 'package:sureshot_mdrt/screens/rewards.dart';
 
 class MemoryStore implements TokenStore {
   String? token;
@@ -27,6 +30,8 @@ class MemoryStore implements TokenStore {
 http.Response json(Object body, [int status = 200]) => http.Response(jsonEncode(body), status, headers: {'content-type': 'application/json'});
 
 void main() {
+  // There is no speaker in a test run.
+  setUpAll(() => Cues.sound = false);
   test('strings fall back to English and fill placeholders', () {
     final s = Strings('hi', {'a': 'नमस्ते {name}'}, {'a': 'Hello {name}', 'b': 'Day {day} of {total}'});
     expect(s.t('a', {'name': 'Ravi'}), 'नमस्ते Ravi');
@@ -185,6 +190,94 @@ void main() {
     await _shot(tester, 'business');
   });
 
+  test('no internet at start or in use keeps the person signed in; a refused session signs out', () async {
+    var mode = 'offline';
+    final store = MemoryStore()..token = 'rt1';
+    final api = Api(store: store, baseUrl: 'http://x', client: MockClient((req) async {
+      if (mode == 'offline') throw const SocketException('no route');
+      if (mode == 'down') return http.Response('<html>', 502);
+      if (mode == 'ended') return json({'code': 'auth', 'message': 'Sign in'}, 401);
+      return req.url.path == '/v1/auth/refresh' ? json({'accessToken': 'a', 'refreshToken': 'rt1'}) : json({'id': 'u1', 'fullName': 'Priya', 'locale': 'en', 'enabledFeatures': [], 'strings': {}});
+    }));
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final state = AppState(api);
+    await state.start();
+    expect(state.startError, isA<ApiException>());
+    expect(store.token, 'rt1');
+    mode = 'down';
+    await state.start();
+    expect(state.startError, isNotNull);
+    expect(store.token, 'rt1');
+    mode = 'ok';
+    await state.start();
+    expect(state.startError, isNull);
+    expect(state.me?['fullName'], 'Priya');
+    mode = 'ended';
+    await expectLater(api.get('/v1/today'), throwsA(isA<ApiException>()));
+    expect(state.me, isNull);
+    expect(store.token, isNull);
+  });
+
+  testWidgets('a report sent without internet waits on the phone and goes out later', (tester) async {
+    var online = false;
+    final sent = <Map>[];
+    final prefs = MemoryPrefs();
+    final api = Api(store: MemoryStore(), baseUrl: 'http://x', client: MockClient((req) async {
+      if (!online) throw const SocketException('no route');
+      sent.add(jsonDecode(req.body) as Map);
+      return json({});
+    }));
+    final state = AppState(api, prefs: prefs)..strings = Strings('en', const {}, const {})..me = {'id': 'u1'};
+    await tester.pumpWidget(AppScope(state: state, child: MaterialApp(home: Scaffold(body: ReportForm(today: const {'today': '2026-12-01', 'reportState': 'due', 'targets': {}, 'today_Values': {}}, onSaved: () async {})))));
+    await tester.tap(find.byKey(const Key('plus_calls')));
+    await tester.pump();
+    await tester.tap(find.text('report.save'));
+    await tester.pumpAndSettle();
+    expect(find.text('report.waiting'), findsOneWidget);
+    expect(prefs.map['outbox_u1'], contains('2026-12-01'));
+    expect((await state.flushReports()).sent, 0);
+    online = true;
+    expect((await state.flushReports()).sent, 1);
+    expect(sent.single['values']['calls'], 1);
+    expect(prefs.map.containsKey('outbox_u1'), isFalse);
+    expect(state.reportDraft, isNull);
+  });
+
+  testWidgets('rewards: a reward is asked for, and a message opens the rewards screen', (tester) async {
+    await tester.runAsync(_realFonts);
+    tester.view.physicalSize = const Size(360 * 2, 760 * 2);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final en = (jsonDecode(File('assets/i18n/en.json').readAsStringSync()) as Map).cast<String, String>();
+    final asked = <String>[];
+    final api = Api(store: MemoryStore(), baseUrl: 'http://x', client: MockClient((req) async => switch (req.url.path) {
+          '/v1/points/redeem' => () { asked.add((jsonDecode(req.body) as Map)['itemId'] as String); return json(_points); }(),
+          '/v1/points' => json(_points),
+          _ => json({'unread': 1, 'items': [{'id': 'n1', 'kind': 'points', 'title': 'You reached Silver level', 'body': 'Keep going', 'link': '/more/rewards', 'createdAt': '2026-12-25T10:00:00Z', 'read': false}]}),
+        }));
+    final state = AppState(api)..strings = Strings('en', const {}, en)..me = {'id': 'u1', 'enabledFeatures': ['points']};
+    await tester.pumpWidget(RepaintBoundary(key: const Key('shot'), child: AppScope(state: state, child: const MaterialApp(home: NotificationsScreen()))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('You reached Silver level'));
+    await tester.pumpAndSettle();
+    expect(find.byType(RewardsScreen), findsOneWidget);
+    expect(find.text('740'), findsOneWidget);
+    await _shot(tester, 'rewards');
+    await tester.tap(find.text('Get for 150'));
+    await tester.pumpAndSettle();
+    expect(find.text('This uses 150 points. You will have 590 left.'), findsOneWidget);
+    await tester.tap(find.text('Get for 150').last);
+    await tester.pumpAndSettle();
+    expect(asked, ['s1']);
+    for (final (tab, text) in [('This week', 'Rahul Verma'), ('How to earn', 'Finish a lesson'), ('History', 'Helped a teammate')]) {
+      await tester.tap(find.text(tab));
+      await tester.pumpAndSettle();
+      expect(find.text(text), findsOneWidget);
+      await _shot(tester, 'rewards_${tab.split(' ').first.toLowerCase()}');
+    }
+    await tester.pump(const Duration(seconds: 1)); // The last vibration ends.
+  });
+
   testWidgets('home, plan, discipline and more fit a small phone; unsent taps survive a tab change', (tester) async {
     await tester.runAsync(_realFonts);
     tester.view.physicalSize = const Size(360 * 2, 760 * 2);
@@ -203,11 +296,13 @@ void main() {
           '/v1/goals' => json({'metrics': [], 'draft': {}, 'defaults': {}, 'current': {'version': 1, 'lockedAt': '2026-12-13T10:00:00Z', 'values': {'annual_fyp': 600000, 'annual_policies': 20, 'weekly_presentations': 6, 'weekly_meetings': 12, 'daily_prospects': 4}}}),
           '/v1/daily/discipline' => json({'score': 71, 'today': 80, 'week': 76, 'month': 72, 'streak': 12, 'onTime': 10, 'late': 1, 'missed': 1, 'earned': 90, 'possible': 120,
             'missedTasks': [for (var i = 0; i < 4; i++) {'code': 'plan', 'title': 'Morning planning', 'date': '2026-12-2$i', 'weight': 1}]}),
+          '/v1/points' => json(_points),
           _ => json([]),
         }));
     final state = AppState(api)
       ..strings = Strings('en', const {}, en)
-      ..me = {'fullName': 'Priya Sharma', 'cohort': {'programmeDay': 13}, 'enabledFeatures': ['daily_execution', 'business_verification', 'goals', 'academy', 'ai_coach', 'mentorship', 'community', 'groups', 'competitions', 'achievements', 'content_library', 'accountability', 'assessment', 'leave', 'role_play', 'voice_reporting', 'notifications']};
+      ..me = {'fullName': 'Priya Sharma', 'cohort': {'programmeDay': 13}, 'enabledFeatures': ['daily_execution', 'business_verification', 'goals', 'academy', 'ai_coach', 'mentorship', 'community', 'groups', 'competitions', 'achievements', 'content_library', 'accountability', 'assessment', 'leave', 'role_play', 'voice_reporting', 'notifications', 'points']}
+      ..points = _points;
     await tester.pumpWidget(RepaintBoundary(key: const Key('shot'), child: SureshotApp(state: state..starting = false)));
     await tester.pumpAndSettle();
     expect(find.text('Hi Priya'), findsOneWidget);
@@ -238,6 +333,14 @@ void main() {
     expect(find.text('Not sent yet'), findsOneWidget);
   });
 }
+
+const _points = {
+  'balance': 740, 'earned': 740, 'thisWeek': 85, 'level': {'code': 'silver', 'from': 600, 'nextCode': 'gold', 'nextFrom': 1500, 'percent': 16},
+  'history': [{'id': 'h1', 'kind': 'Bonus', 'points': 25, 'reason': 'Helped a teammate', 'at': '2026-12-25T10:00:00Z'}],
+  'rules': [{'code': 'report_on_time', 'points': 10, 'isActive': true}, {'code': 'lesson_done', 'points': 10, 'isActive': true}],
+  'league': {'weekStart': '2026-12-21', 'players': 2, 'toNext': 15, 'top': [{'rank': 1, 'name': 'Rahul Verma', 'points': 100, 'me': false}, {'rank': 2, 'name': 'Priya', 'points': 85, 'me': true}], 'mine': {'rank': 2, 'name': 'Priya', 'points': 85, 'me': true}},
+  'shop': [{'id': 's1', 'name': 'Shout-out in the community', 'description': 'Your story on the community page for a day.', 'icon': 'megaphone', 'cost': 150}, {'id': 's2', 'name': 'Front-row seat', 'description': 'A reserved seat in the first row.', 'icon': 'trophy', 'cost': 1000}],
+};
 
 /// The default test font draws every letter as a wide block, so layouts look taller than on a phone.
 bool _fontsLoaded = false;

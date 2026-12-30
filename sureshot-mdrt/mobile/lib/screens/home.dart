@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../app_state.dart';
+import '../feedback.dart';
 import '../graphics.dart';
 import 'business.dart';
 import 'mentor.dart';
@@ -99,7 +100,7 @@ class ScoreCard extends StatelessWidget {
                 const SizedBox(width: 14),
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Text(s.t('perf.$band'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-                  Row(children: [const Icon(Icons.local_fire_department_outlined, size: 16, color: Colors.white), const SizedBox(width: 4), Expanded(child: Text('${s.t('perf.streak_days', {'n': streak})}, ${s.t('level.${_level(streak)}')}'))]),
+                  Row(children: [const Icon(Icons.local_fire_department_outlined, size: 16, color: Colors.white), const SizedBox(width: 4), Expanded(child: Text('${s.t('perf.streak_days', {'n': streak})}, ${s.t('level.${(s.points?['level'] as Map?)?['code'] ?? _level(streak)}')}'))]),
                   for (final p in parts)
                     Row(children: [
                       Icon(_partIcons[p['key']] ?? Icons.insights, size: 16, color: ringColor(p['band'] as String)),
@@ -148,7 +149,7 @@ class _NextEvent extends StatelessWidget {
               if (url != null) await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
               await reload();
             } catch (e) {
-              if (context.mounted) toast(context, errorText(e, s));
+              if (context.mounted) toast(context, errorText(e, s), cue: Cue.error);
             }
           },
           child: Text(event['joinUrl'] == null ? s.t('event.done') : s.t('event.join')),

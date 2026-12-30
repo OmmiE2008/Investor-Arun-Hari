@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
+import '../feedback.dart';
 
 const practiceSkills = ['opening', 'discovery', 'listening', 'needs_analysis', 'explanation', 'objection_handling', 'ethics', 'closing'];
 
@@ -29,7 +30,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
       final r = await fn();
       setState(() => session = Map<String, dynamic>.from(r as Map));
     } catch (e) {
-      if (mounted) toast(context, errorText(e, s));
+      if (mounted) toast(context, errorText(e, s), cue: Cue.error);
     } finally {
       if (mounted) setState(() => busy = false);
     }

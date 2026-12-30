@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
+import '../feedback.dart';
 import 'programme.dart';
 
 /// Community, groups, competitions, achievements, the content library, notices and accountability, and settings on mobile.
@@ -485,6 +486,10 @@ class _PrefsState extends State<_Prefs> {
     final s = AppScope.of(context);
     final muted = ((p['mutedCategories'] as List?) ?? const []).cast<String>();
     return ListView(padding: const EdgeInsets.all(12), children: [
+      Text(s.t('dev.title'), style: const TextStyle(fontWeight: FontWeight.bold)),
+      SwitchListTile(key: const Key('sound'), value: Cues.sound, title: Text(s.t('dev.sound')), secondary: const Icon(Icons.volume_up_outlined), onChanged: (v) { setState(() => Cues.sound = v); s.prefs.write('sound', v ? 'on' : 'off'); if (v) Cues.play(Cue.success); }),
+      SwitchListTile(key: const Key('vibration'), value: Cues.vibration, title: Text(s.t('dev.vibration')), secondary: const Icon(Icons.vibration), onChanged: (v) { setState(() => Cues.vibration = v); s.prefs.write('vibration', v ? 'on' : 'off'); if (v) Cues.play(Cue.success); }),
+      const Divider(),
       Text(s.t('set.notifications'), style: const TextStyle(fontWeight: FontWeight.bold)),
       SwitchListTile(value: p['push'] != false, title: Text(s.t('set.push')), onChanged: (v) { setState(() => p['push'] = v); save(s); }),
       SwitchListTile(value: p['whatsApp'] == true, title: Text(s.t('set.whatsapp')), subtitle: Text(s.t('set.whatsapp_help')), onChanged: (v) { setState(() => p['whatsApp'] = v); save(s); }),

@@ -91,7 +91,7 @@ export function SendNow({ onSent }: { onSent: () => void }) {
       const r = await api<{ recipients: number }>("/v1/admin/engagement/quick", { method: "POST", json: { ...filter, requestId: id, title: m.title, body: m.body, link: m.link || null, push: m.push } });
       let text = `Sent to ${r.recipients} ${r.recipients === 1 ? "agent" : "agents"}.`;
       if (bonus > 0) {
-        const g = await api<{ agents: number }>("/v1/admin/points/give", { method: "POST", json: { agentIds: count.agentIds, points: bonus, reason: m.title.slice(0, 200), requestId: id } });
+        const g = await api<{ agents: number }>("/v1/admin/points/give", { method: "POST", json: { agentIds: count.agentIds, points: bonus, reason: plain(m.title), requestId: id } });
         text += ` ${bonus} points each to ${g.agents}.`;
       }
       setDone(text); setM({ ...m, title: "", body: "", points: "" }); setPeople([]); setId(crypto.randomUUID()); onSent();
@@ -128,6 +128,9 @@ export function SendNow({ onSent }: { onSent: () => void }) {
   );
 }
 const fill = (s: string) => s.replaceAll("{name}", "Priya").replaceAll("{streak}", "6").replaceAll("{day}", "42").replaceAll("{calls_target}", "10").replaceAll("{discipline}", "82").replaceAll("{cohort}", "Your cohort");
+
+/** The points history shows the title without its fill-in words. */
+const plain = (s: string) => { const x = s.replace(/[\s,]*\{[a-z_]+\}[\s,]*/g, " ").trim(); return x.length >= 3 ? x.slice(0, 200) : "Bonus points"; };
 
 const CATEGORIES = ["Motivation", "Reminder", "Recognition", "Report", "Announcement"];
 export function TemplateForm({ item, onClose, onSaved }: { item: Template | null; onClose: () => void; onSaved: () => void }) {

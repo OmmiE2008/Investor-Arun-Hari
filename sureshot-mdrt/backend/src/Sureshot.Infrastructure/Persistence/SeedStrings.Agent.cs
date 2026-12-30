@@ -19,7 +19,7 @@ public static partial class SeedStringsAgent
         ["next.assessment"] = ("Finish your assessment", "अपना आकलन पूरा करें"),
         ["next.assessment_sub"] = ("About 25 minutes. Your answers save as you go.", "लगभग 25 मिनट। आपके उत्तर अपने-आप सहेजे जाते हैं।"),
         ["next.goals"] = ("Set and lock your goals", "अपने लक्ष्य तय करें और लॉक करें"),
-        ["next.goals_sub"] = ("The planner works out your weekly activity for you.", "प्लानर आपकी साप्ताहिक गतिविधि खुद निकाल देता है।"),
+        ["next.goals_sub"] = ("It works out your weekly targets.", "यह आपके साप्ताहिक लक्ष्य बनाता है।"),
         ["next.report"] = ("Report today's activity", "आज की गतिविधि रिपोर्ट करें"),
         ["next.report_sub"] = ("Takes 30 seconds. Closes at {time}.", "30 सेकंड लगते हैं। {time} पर बंद होगा।"),
         ["next.webinar"] = ("Join today's webinar", "आज के वेबिनार में जुड़ें"),
@@ -816,5 +816,6 @@ public static partial class SeedStringsAgent
         ["dev.sound"] = ("Sound", "आवाज़"),
         ["dev.vibration"] = ("Vibration", "वाइब्रेशन"),
         ["dev.no_vibration"] = ("This browser has no vibration.", "इस ब्राउज़र में वाइब्रेशन नहीं है।"),
+        ["notif.open"] = ("Open", "खोलें"),
     };
 }

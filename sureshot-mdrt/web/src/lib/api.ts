@@ -162,3 +162,10 @@ export async function openFile(id: string) {
   const url = link.url.startsWith("/v1/") ? `/api/proxy${link.url}` : link.url;
   window.open(url, "_blank", "noopener,noreferrer");
 }
+
+/** "Chrome on Android" instead of the browser's long technical name, for sign-in alerts and the device list. */
+export function deviceName(): string {
+  const ua = navigator.userAgent;
+  const pick = (list: [RegExp, string][], other: string) => list.find(([r]) => r.test(ua))?.[1] ?? other;
+  return `${pick([[/Edg/, "Edge"], [/SamsungBrowser/, "Samsung browser"], [/OPR|Opera/, "Opera"], [/Firefox|FxiOS/, "Firefox"], [/Chrome|CriOS/, "Chrome"], [/Safari/, "Safari"]], "Browser")} on ${pick([[/iPhone/, "iPhone"], [/iPad/, "iPad"], [/Android/, "Android"], [/Windows/, "Windows"], [/Mac OS/, "Mac"], [/Linux/, "Linux"]], "this device")}`;
+}

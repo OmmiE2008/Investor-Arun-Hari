@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 import '../app_state.dart';
+import '../feedback.dart';
 
 const voiceCodes = ['calls', 'prospects', 'meetings', 'presentations', 'policies', 'premium', 'followups', 'proposals'];
 
@@ -58,7 +59,7 @@ class _VoiceScreenState extends State<VoiceScreen> {
       }
       setState(() => report = r);
     } catch (e) {
-      if (mounted) toast(context, errorText(e, s));
+      if (mounted) toast(context, errorText(e, s), cue: Cue.error);
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -70,7 +71,7 @@ class _VoiceScreenState extends State<VoiceScreen> {
       await s.api.post('/v1/me/voice-reports/${report!['id']}/confirm', {'values': v, 'note': report!['extractedNote']});
       setState(() => done = true);
     } catch (e) {
-      if (mounted) toast(context, errorText(e, s));
+      if (mounted) toast(context, errorText(e, s), cue: Cue.error);
     }
   }
 
@@ -94,7 +95,9 @@ class _VoiceScreenState extends State<VoiceScreen> {
         TextButton(onPressed: () async {
           try {
             await s.api.post('/v1/me/voice-reports/${report!['id']}/discard');
-          } catch (_) {}
+          } catch (e) {
+        if (context.mounted) toast(context, errorText(e, s), cue: Cue.error);
+      }
           setState(() => report = null);
         }, child: Text(s.t('voice.discard'))),
       ]);

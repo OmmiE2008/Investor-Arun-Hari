@@ -67,8 +67,8 @@ export function useStuck(): { error: unknown } | "hidden" | null {
   return { error: all.find(isServerDown) ?? all.find((e) => e instanceof ApiError) ?? all[0] };
 }
 
-/** True while a part of this screen could not be loaded because the connection or the server failed. */
+/** True while a part of this screen could not be loaded because the connection or the server failed, and no placeholder is already saying so. */
 export function useTrouble(): boolean {
   useSyncExternalStore(subscribe, () => version, () => 0);
-  return [...failures.values()].some((f) => isServerDown(f.error));
+  return placeholders.length === 0 && [...failures.values()].some((f) => isServerDown(f.error));
 }

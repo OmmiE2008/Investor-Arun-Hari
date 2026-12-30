@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -10,6 +11,9 @@ class ApiException implements Exception {
   final String code;
   final String message;
   final Object? details;
+
+  /// The server could not be reached or did not work: worth trying again, and never a reason to sign out.
+  bool get isConnection => status == 0 || status >= 500;
   @override
   String toString() => message;
 }
@@ -45,6 +49,9 @@ class Api {
 
   bool get signedIn => _access != null;
 
+  /// Called when a session that was working has ended, so the app can go to sign-in.
+  void Function()? onSignedOut;
+
   Map<String, String> get _headers => {
         'content-type': 'application/json',
         'accept-language': locale,
@@ -59,7 +66,12 @@ class Api {
   Future<dynamic> send(String method, String path, [Object? body, bool retry = true]) async {
     final req = http.Request(method, Uri.parse('$baseUrl$path'))..headers.addAll(_headers);
     if (body != null) req.body = jsonEncode(body);
-    final res = await http.Response.fromStream(await _client.send(req));
+    final http.Response res;
+    try {
+      res = await http.Response.fromStream(await _client.send(req)).timeout(const Duration(seconds: 60));
+    } on Exception {
+      throw ApiException(0, 'network', 'No connection. Check your internet and try again.');
+    }
     if (res.statusCode == 401 && retry && !path.startsWith('/v1/auth/') && await refresh()) {
       return send(method, path, body, false);
     }
@@ -68,7 +80,16 @@ class Api {
 
   dynamic _decode(http.Response res) {
     final text = utf8.decode(res.bodyBytes);
-    final data = text.isEmpty ? null : (res.headers['content-type']?.contains('json') ?? false) ? jsonDecode(text) : text;
+    Object? data = text;
+    if (text.isEmpty) {
+      data = null;
+    } else if (res.headers['content-type']?.contains('json') ?? false) {
+      try {
+        data = jsonDecode(text);
+      } on FormatException {
+        throw ApiException(502, 'network', 'The server sent an answer that could not be read. Please try again.');
+      }
+    }
     if (res.statusCode >= 400) {
       final m = data is Map ? data : const {};
       throw ApiException(res.statusCode, (m['code'] ?? 'error') as String, (m['message'] ?? 'Something went wrong.') as String, m['details']);
@@ -90,6 +111,7 @@ class Api {
       _session(Map<String, dynamic>.from(await post('/v1/auth/mfa/verify', {'mfaToken': mfaToken, 'code': code, 'deviceName': 'Mobile app'}) as Map));
 
   /// Uses the stored refresh token for a new access token. Only one refresh runs at a time.
+  /// False means the session has ended. A lost connection throws instead, and the person stays signed in.
   Future<bool> refresh() => _refreshing ??= () async {
         try {
           final rt = await _store.read();
@@ -97,9 +119,12 @@ class Api {
           final s = await send('POST', '/v1/auth/refresh', {'refreshToken': rt}, false);
           await _session(Map<String, dynamic>.from(s as Map));
           return true;
-        } on ApiException {
+        } on ApiException catch (e) {
+          if (e.isConnection || e.status == 429) rethrow;
+          final had = _access != null;
           _access = null;
           await _store.write(null);
+          if (had) onSignedOut?.call();
           return false;
         } finally {
           Future.microtask(() => _refreshing = null);

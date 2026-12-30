@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
+import '../feedback.dart';
 
 /// Phones and browsers signed in to this account, with sign-out of any one of them.
 class DevicesScreen extends StatelessWidget {
@@ -26,7 +27,7 @@ class DevicesScreen extends StatelessWidget {
                   try {
                     await s.api.send('DELETE', '/v1/me/sessions/${d['familyId']}');
                   } catch (e) {
-                    if (context.mounted) toast(context, errorText(e, s));
+                    if (context.mounted) toast(context, errorText(e, s), cue: Cue.error);
                   }
                   await reload();
                 },

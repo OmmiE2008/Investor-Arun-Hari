@@ -52,8 +52,8 @@
     "अपने लक्ष्य तय करें और लॉक करें"
   ],
   "next.goals_sub": [
-    "The planner works out your weekly activity for you.",
-    "प्लानर आपकी साप्ताहिक गतिविधि खुद निकाल देता है।"
+    "It works out your weekly targets.",
+    "यह आपके साप्ताहिक लक्ष्य बनाता है।"
   ],
   "next.report": [
     "Report today's activity",
@@ -3238,5 +3238,9 @@
   "dev.no_vibration": [
     "This browser has no vibration.",
     "इस ब्राउज़र में वाइब्रेशन नहीं है।"
+  ],
+  "notif.open": [
+    "Open",
+    "खोलें"
   ]
 }

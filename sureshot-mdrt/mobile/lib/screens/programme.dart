@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../app_state.dart';
+import '../feedback.dart';
 import '../graphics.dart';
 
 /// Daily execution, goals, the assessment, the calendar and leave on mobile. Same API and rules as the web app.
@@ -32,7 +33,7 @@ Future<void> runAction(BuildContext context, AppState s, Future<dynamic> Functio
     await fn();
     if (context.mounted && done != null) toast(context, done);
   } catch (e) {
-    if (context.mounted) toast(context, errorText(e, s));
+    if (context.mounted) toast(context, errorText(e, s), cue: Cue.error);
   }
 }
 
@@ -685,7 +686,7 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
       await s.api.put('/v1/assessment/attempts/${mine!['attemptId']}/answers/${Uri.encodeComponent(q['code'] as String)}', {'value': v});
       if (advance && mounted) setState(() => index = (index + 1).clamp(0, _flow().length));
     } catch (e) {
-      if (mounted) toast(context, errorText(e, s));
+      if (mounted) toast(context, errorText(e, s), cue: Cue.error);
     }
   }
 

@@ -8,6 +8,7 @@ import 'engage.dart';
 import 'programme.dart';
 import 'practice.dart';
 import 'privacy.dart';
+import 'rewards.dart';
 import 'webinars.dart';
 
 /// Everything that is not in the bottom tabs, in three named groups of icons.
@@ -30,6 +31,7 @@ class MoreScreen extends StatelessWidget {
         ],
         if (s.on('business_verification')) link(Icons.work_outline, 'plan.business', green, const BusinessScreen()),
         if (s.on('assessment')) link(Icons.explore_outlined, 'assess.title', teal, const AssessmentScreen()),
+        if (s.on('points')) link(Icons.redeem_outlined, 'pts.title', amber, const RewardsScreen()),
         if (s.on('achievements')) link(Icons.emoji_events_outlined, 'ach.title', purple, const AchievementsScreen()),
         if (s.on('leave')) link(Icons.beach_access_outlined, 'more.leave', amber, const LeaveScreen()),
       ]),

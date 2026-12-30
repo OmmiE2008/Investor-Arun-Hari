@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../app_state.dart';
+import '../feedback.dart';
 
 /// Academy courses and the AI coach, which answers from the programme's own material and cites it.
 class LearnScreen extends StatelessWidget {
@@ -65,7 +66,7 @@ class _CoachBoxState extends State<CoachBox> {
     try {
       answer = Map<String, dynamic>.from(await s.api.post('/v1/coach/ask', {'question': q.text.trim()}) as Map);
     } catch (e) {
-      if (mounted) toast(context, errorText(e, s));
+      if (mounted) toast(context, errorText(e, s), cue: Cue.error);
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -99,7 +100,7 @@ class _CoachBoxState extends State<CoachBox> {
               await s.api.post('/v1/mentor/queries', {'category': 'other', 'subject': q.text.trim().characters.take(80).toString(), 'body': q.text.trim()});
               if (context.mounted) toast(context, s.t('common.saved'));
             } catch (e) {
-              if (context.mounted) toast(context, errorText(e, s));
+              if (context.mounted) toast(context, errorText(e, s), cue: Cue.error);
             }
           }, child: Text(s.t('learn.ask_mentor'))),
       ],
@@ -193,7 +194,7 @@ class _LessonScreenState extends State<LessonScreen> {
                         {'answers': isQuiz ? [for (var i = 0; i < quiz.length; i++) answers[i]] : null});
                     setState(() => result = Map<String, dynamic>.from(r as Map));
                   } catch (e) {
-                    if (context.mounted) toast(context, errorText(e, s));
+                    if (context.mounted) toast(context, errorText(e, s), cue: Cue.error);
                   }
                 },
                 child: Text(isQuiz ? s.t('lesson.check') : s.t('lesson.done')),

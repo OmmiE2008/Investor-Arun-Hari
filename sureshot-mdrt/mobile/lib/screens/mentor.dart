@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
+import '../feedback.dart';
 
 const queryCategories = ['product_knowledge', 'sales_objection', 'prospecting', 'customer_handling', 'case_study', 'underwriting',
   'policy_servicing', 'claims', 'motivation', 'business_planning', 'other'];
@@ -86,7 +87,7 @@ class _AskSheetState extends State<AskSheet> {
             await s.api.post('/v1/mentor/queries', {'category': category, 'subject': subject, 'body': body.text.trim(), 'priority': urgent ? 'Urgent' : 'Normal'});
             if (context.mounted) Navigator.of(context).pop(true);
           } catch (e) {
-            if (context.mounted) toast(context, errorText(e, s));
+            if (context.mounted) toast(context, errorText(e, s), cue: Cue.error);
           }
         }, child: Text(s.t('mentor.send'))),
       ])),
@@ -148,7 +149,7 @@ class _QueryScreenState extends State<QueryScreen> {
                   reply.clear();
                   await reload();
                 } catch (e) {
-                  if (context.mounted) toast(context, errorText(e, s));
+                  if (context.mounted) toast(context, errorText(e, s), cue: Cue.error);
                 }
               }, child: Text(s.t('mentor.send'))),
             ],
@@ -158,7 +159,9 @@ class _QueryScreenState extends State<QueryScreen> {
                   IconButton(icon: const Icon(Icons.star_border), tooltip: '$n', onPressed: () async {
                     try {
                       await s.api.post('/v1/mentor/queries/${widget.id}/feedback', {'rating': n});
-                    } catch (_) {}
+                    } catch (e) {
+        if (context.mounted) toast(context, errorText(e, s), cue: Cue.error);
+      }
                     await reload();
                   }),
               ]),

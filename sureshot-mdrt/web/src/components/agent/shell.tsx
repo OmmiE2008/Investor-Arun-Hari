@@ -8,7 +8,7 @@ import { errorText, TryAgain } from "@/components/ui";
 import { cue, Cue, vibrate } from "@/lib/feedback";
 import { useI18n } from "@/lib/i18n";
 import { retryFailed, useStuck, useTrouble } from "@/lib/load";
-import { flushReports } from "@/lib/outbox";
+import { flushReports, REPORT_SENT } from "@/lib/outbox";
 import { renewPush } from "@/lib/push";
 
 export type Band = "green" | "amber" | "red";
@@ -84,7 +84,8 @@ export function AgentShell({ me, children }: { me: Me; children: React.ReactNode
   // The whole app takes the agent's performance colour: green on track, orange average, red needs attention.
   const [band, setBand] = useState<Band | null>(null);
   const [today, setToday] = useState<TodayHead | null>(null);
-  useEffect(() => { api<TodayHead>("/v1/today").then((d) => { setToday(d); setBand(d.performance?.band ?? null); }).catch(() => undefined); }, []);
+  const refreshHead = useCallback(() => { api<TodayHead>("/v1/today").then((d) => { setToday(d); setBand(d.performance?.band ?? null); }).catch(() => undefined); }, []);
+  useEffect(() => { refreshHead(); }, [refreshHead]);
   const known = useRef<Set<string> | null>(null);
   const [alert, setAlert] = useState<Alert | null>(null);
   const [offline, setOffline] = useState(false);
@@ -158,6 +159,11 @@ export function AgentShell({ me, children }: { me: Me; children: React.ReactNode
     if (me.enabledFeatures.includes("points")) api<Points>("/v1/points").then(setPoints).catch(() => undefined);
   }, [me]);
   useEffect(() => { refreshPoints(); }, [refreshPoints]);
+  useEffect(() => {
+    const sent = () => { refreshHead(); refreshPoints(); };
+    window.addEventListener(REPORT_SENT, sent);
+    return () => window.removeEventListener(REPORT_SENT, sent);
+  }, [refreshHead, refreshPoints]);
   const on = useCallback((f: string) => me.enabledFeatures.includes(f), [me]);
   const immersive = path.startsWith("/assessment") || path.startsWith("/learn/lesson");
 

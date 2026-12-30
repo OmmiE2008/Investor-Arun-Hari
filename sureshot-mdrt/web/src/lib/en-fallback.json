@@ -69,7 +69,7 @@
   "next.assessment": "Finish your assessment",
   "next.assessment_sub": "About 25 minutes. Your answers save as you go.",
   "next.goals": "Set and lock your goals",
-  "next.goals_sub": "The planner works out your weekly activity for you.",
+  "next.goals_sub": "It works out your weekly targets.",
   "next.report": "Report today's activity",
   "next.report_sub": "Takes 30 seconds. Closes at {time}.",
   "next.webinar": "Join today's webinar",
@@ -865,5 +865,6 @@
   "dev.push_unsupported": "This browser cannot show alerts. Messages still wait for you in the app.",
   "dev.sound": "Sound",
   "dev.vibration": "Vibration",
-  "dev.no_vibration": "This browser has no vibration."
+  "dev.no_vibration": "This browser has no vibration.",
+  "notif.open": "Open"
 }
