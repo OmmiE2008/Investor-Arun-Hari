@@ -10,17 +10,6 @@ public record NotificationDto(Guid Id, string Kind, string Title, string Body, s
 public record NotificationList(int Unread, List<NotificationDto> Items);
 public record BroadcastRequest(Guid? CohortId, string Title, string Body, string? Link);
 
-/// <summary>Sends a push message once a push provider is configured. The default does nothing; in-app notifications always work.</summary>
-public interface IPushSender
-{
-    Task SendAsync(Guid userId, string title, string body, string? link, CancellationToken ct);
-}
-
-public sealed class NoPushSender : IPushSender
-{
-    public Task SendAsync(Guid userId, string title, string body, string? link, CancellationToken ct) => Task.CompletedTask;
-}
-
 public class NotificationService(IAppDbContext db, ICurrentUser current, IClock clock, AccessService access, AuditService audit)
 {
     /// <summary>Queues an in-app notification in the current unit of work.</summary>

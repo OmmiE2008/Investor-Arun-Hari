@@ -98,6 +98,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<RewardLedgerEntry> RewardLedger => Set<RewardLedgerEntry>();
     public DbSet<Achievement> Achievements => Set<Achievement>();
     public DbSet<AgentAchievement> AgentAchievements => Set<AgentAchievement>();
+    public DbSet<PointRule> PointRules => Set<PointRule>();
+    public DbSet<PointEntry> PointEntries => Set<PointEntry>();
+    public DbSet<ShopItem> ShopItems => Set<ShopItem>();
     public DbSet<AgentGroup> AgentGroups => Set<AgentGroup>();
     public DbSet<GroupMember> GroupMembers => Set<GroupMember>();
     public DbSet<GroupMessage> GroupMessages => Set<GroupMessage>();
@@ -529,6 +532,19 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         });
         b.Entity<Achievement>(e => { e.ToTable("achievements", s); e.HasIndex(x => x.Code).IsUnique(); e.Property(x => x.NameI18n).HasJson(); });
         b.Entity<AgentAchievement>(e => { e.ToTable("agent_achievements", s); e.HasIndex(x => new { x.UserId, x.AchievementId }).IsUnique(); });
+        b.Entity<PointRule>(e => { e.ToTable("point_rules", s); e.HasKey(x => x.Code); });
+        b.Entity<PointEntry>(e =>
+        {
+            e.ToTable("point_entries", s);
+            e.HasIndex(x => new { x.UserId, x.SourceKey }).IsUnique();
+            e.HasIndex(x => x.At);
+        });
+        b.Entity<ShopItem>(e =>
+        {
+            e.ToTable("shop_items", s);
+            e.ToTable(t => t.HasCheckConstraint("ck_shop_cost", "cost > 0"));
+            e.ToTable(t => t.HasCheckConstraint("ck_shop_stock", "stock IS NULL OR stock >= 0"));
+        });
         b.Entity<AgentGroup>(e => { e.ToTable("groups", "programme"); e.HasIndex(x => new { x.CohortId, x.Name }); e.Ignore(x => x.HasRule); });
         b.Entity<GroupMember>(e =>
         {

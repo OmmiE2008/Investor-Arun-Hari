@@ -81,6 +81,19 @@ public static class GovernanceEndpoints
         arw.MapPost("/{id:guid}/decide", (Guid id, DecideRewardRequest req, RewardService svc, CancellationToken ct) => svc.DecideAsync(id, req, ct));
         arw.MapPost("/{id:guid}/fulfil", (Guid id, FulfilRewardRequest req, RewardService svc, CancellationToken ct) => svc.FulfilAsync(id, req, ct));
         arw.MapGet("/ledger", (RewardService svc, CancellationToken ct) => svc.LedgerAsync(ct));
+
+        // Points, levels, weekly league and reward shop
+        var pt = Agent(app, "/v1/points", "Points", "points");
+        pt.MapGet("", (PointsService svc, CancellationToken ct) => svc.MineAsync(ct));
+        pt.MapPost("/redeem", (RedeemRequest req, PointsService svc, CancellationToken ct) => svc.RedeemAsync(req, ct));
+        var apt = Admin(app, "/v1/admin/points", "Admin points");
+        apt.MapGet("/rules", (PointsService svc, CancellationToken ct) => svc.RulesAsync(ct));
+        apt.MapPut("/rules/{code}", async (string code, SavePointRuleRequest req, PointsService svc, CancellationToken ct) => { await svc.SaveRuleAsync(code, req, ct); return Results.NoContent(); });
+        apt.MapGet("/shop", (PointsService svc, CancellationToken ct) => svc.ShopAsync(ct));
+        apt.MapPost("/shop", (SaveShopItemRequest req, PointsService svc, CancellationToken ct) => svc.SaveShopItemAsync(null, req, ct));
+        apt.MapPut("/shop/{id:guid}", (Guid id, SaveShopItemRequest req, PointsService svc, CancellationToken ct) => svc.SaveShopItemAsync(id, req, ct));
+        apt.MapPost("/give", async (GivePointsRequest req, PointsService svc, CancellationToken ct) => new { agents = await svc.GiveAsync(req, ct) });
+        apt.MapGet("/standings", (PointsService svc, CancellationToken ct) => svc.StandingsAsync(ct));
         var aach = Admin(app, "/v1/admin/achievements", "Admin achievements");
         aach.MapGet("", (AchievementService svc, CancellationToken ct) => svc.ListAsync(ct));
         aach.MapPost("", (SaveAchievementRequest req, AchievementService svc, CancellationToken ct) => svc.SaveAsync(null, req, ct));

@@ -13,7 +13,7 @@ namespace Sureshot.Api.Infrastructure;
 
 /// <summary>
 /// Background jobs, every five minutes: report reminders, lifecycle notifications (welcome, assessment, goals, task due, missed report, competition launch), due motivation campaigns, webinar reminders, query SLA escalation,
-/// content publication and expiry, and the delivery queue.
+/// content publication and expiry, and points. Phone and browser deliveries have their own faster loop (DeliveryWorker).
 /// Once a day (after 01:00 India time): early-warning alerts, rule-based group refresh and achievement evaluation.
 /// Turn off with Workers:Enabled=false (tests do).
 /// </summary>
@@ -32,7 +32,7 @@ public class ReminderWorker(IServiceScopeFactory scopes, ILogger<ReminderWorker>
             await Step("webinar reminders", async sp => await sp.GetRequiredService<WebinarService>().SendRemindersAsync(stoppingToken));
             await Step("query escalation", async sp => await sp.GetRequiredService<MentorService>().EscalateAsync(stoppingToken));
             await Step("content schedule and expiry", async sp => await sp.GetRequiredService<ContentService>().RefreshAsync(stoppingToken));
-            await Step("delivery queue", async sp => await sp.GetRequiredService<DeliveryService>().ProcessQueueAsync(stoppingToken));
+            await Step("points", async sp => await Points(sp, false, stoppingToken));
             var ist = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("Asia/Kolkata"));
             var today = DateOnly.FromDateTime(ist.DateTime);
             if (today != lastDaily && ist.Hour >= 1)
@@ -47,9 +47,13 @@ public class ReminderWorker(IServiceScopeFactory scopes, ILogger<ReminderWorker>
                     var owner = await db.UserRoles.Where(r => r.Role!.Code == SystemRoles.SuperAdmin).OrderBy(r => r.GrantedAt).Select(r => (Guid?)r.UserId).FirstOrDefaultAsync(stoppingToken);
                     return owner is { } id ? await sp.GetRequiredService<AchievementService>().EvaluateAllAsync(id, stoppingToken) : 0;
                 });
+                await Step("streak points", async sp => await Points(sp, true, stoppingToken));
             }
         } while (await timer.WaitForNextTickAsync(stoppingToken));
     }
+
+    private static async Task<int> Points(IServiceProvider sp, bool streaks, CancellationToken ct) =>
+        await sp.GetRequiredService<PlatformService>().IsEnabledAsync("points") ? await sp.GetRequiredService<PointsService>().AwardAllAsync(streaks, ct) : 0;
 
     private async Task Step(string name, Func<IServiceProvider, Task<int>> job)
     {

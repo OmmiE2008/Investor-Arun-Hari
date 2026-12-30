@@ -2,7 +2,9 @@ using Sureshot.Api.Infrastructure;
 using Sureshot.Application.Auth;
 using Sureshot.Application.Common;
 using Sureshot.Application.Daily;
+using Sureshot.Application.Governance;
 using Sureshot.Application.Learning;
+using Sureshot.Application.Platform;
 using Sureshot.Application.Performance;
 using Sureshot.Application.Programme;
 using Sureshot.Domain.Daily;
@@ -37,7 +39,23 @@ public static class ProgrammeEndpoints
 
         // Daily execution
         var d = Agent(app, "/v1/daily", "Daily", "daily_execution");
-        d.MapPut("/report", (SaveReportRequest req, DailyService svc, CancellationToken ct) => svc.SaveReportAsync(req, ct));
+        d.MapPut("/report", async (SaveReportRequest req, DailyService svc, PlatformService flags, ICurrentUser me, IServiceScopeFactory scopes, ILogger<PointsService> log, CancellationToken ct) =>
+        {
+            var saved = await svc.SaveReportAsync(req, ct);
+            if (!await flags.IsEnabledAsync("points")) return saved;
+            // The report is already saved. If the points cannot be worked out now, the background job adds them within minutes.
+            try
+            {
+                using var scope = scopes.CreateScope();
+                var a = await scope.ServiceProvider.GetRequiredService<PointsService>().AwardAfterReportAsync(me.RequireUserId(), ct);
+                return saved with { Award = new ReportAward(a.Points, a.Badges, a.NewLevel) };
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                log.LogWarning(ex, "Points after a report failed; the background job will add them.");
+                return saved;
+            }
+        });
         d.MapGet("/reports", (int? days, DailyService svc, CancellationToken ct) => svc.MyReportsAsync(days ?? 30, ct));
         d.MapGet("/calendar", (DateOnly from, DateOnly to, DailyService svc, CancellationToken ct) => svc.MyCalendarAsync(from, to, ct));
         d.MapPost("/events/{id:guid}/attend", async (Guid id, DailyService svc, CancellationToken ct) => new { joinUrl = await svc.AttendAsync(id, ct) });

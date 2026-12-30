@@ -16,7 +16,7 @@ namespace Sureshot.Application.Engagement;
 /// N-005 goals locked, N-007 task due soon, N-009 report missed (agent, mentor and an admin digest), N-016 competition launched.
 /// Runs every few minutes and is safe to repeat: every message has a dedup key, so it is sent once.
 /// </summary>
-public class LifecycleNotificationJob(IAppDbContext db, IClock clock, PlatformService platform, EnrolmentLookup enrolments, IPushSender push)
+public class LifecycleNotificationJob(IAppDbContext db, IClock clock, PlatformService platform, EnrolmentLookup enrolments)
 {
     /// <summary>How long before a task's due time the "due soon" reminder goes out.</summary>
     public static readonly TimeSpan TaskDueLead = TimeSpan.FromMinutes(30);
@@ -175,9 +175,8 @@ public class LifecycleNotificationJob(IAppDbContext db, IClock clock, PlatformSe
             .Select(n => new { n.UserId, n.DedupKey }).ToListAsync(ct)).Select(n => (n.UserId, n.DedupKey!)).ToHashSet();
         var fresh = batch.Where(x => !existing.Contains((x.User, x.Key))).ToList();
         foreach (var x in fresh)
-            db.Notifications.Add(new Notification { UserId = x.User, Kind = x.Kind, Title = x.Title, Body = x.Body, Link = x.Link, DedupKey = x.Key, CreatedAt = now });
+            db.Notifications.Add(new Notification { UserId = x.User, Kind = x.Kind, Title = x.Title, Body = x.Body, Link = x.Link, DedupKey = x.Key, CreatedAt = now, PushedAt = x.Push ? null : now });
         await db.SaveChangesAsync(ct);
-        foreach (var x in fresh.Where(x => x.Push)) await push.SendAsync(x.User, x.Title, x.Body, x.Link, ct);
         return fresh.Count;
     }
 }

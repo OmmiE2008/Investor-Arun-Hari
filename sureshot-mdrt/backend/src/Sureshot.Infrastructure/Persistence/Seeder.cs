@@ -39,6 +39,7 @@ public class Seeder(AppDbContext db, IPasswordService passwords, IConfiguration 
         ("whatsapp", "WhatsApp messages (needs provider and templates, D-10)."),
         ("groups", "Language, experience and other groups with moderated group rooms."),
         ("achievements", "Achievement badges and the agent's rewards."),
+        ("points", "Points, levels, the weekly league and the reward shop."),
         ("role_play", "AI sales role-play practice with seven customer personas and scored feedback."),
         ("voice_reporting", "Daily report by voice: consent, transcript, extracted figures, agent confirms before submitting."),
     };
@@ -98,6 +99,7 @@ public class Seeder(AppDbContext db, IPasswordService passwords, IConfiguration 
         await SeedGoalMetricsAsync(ct);
         await SeedCoachingRulesAsync(ct);
         await SeedAchievementsAsync(ct);
+        await SeedPointsAsync(ct);
         await SeedTasksAsync(ct);
         await SeedQuestionBankAsync(now, ct);
         await SeedSuperAdminAsync(now, ct);
@@ -215,6 +217,31 @@ public class Seeder(AppDbContext db, IPasswordService passwords, IConfiguration 
         await db.SaveChangesAsync(ct);
     }
 
+    /// <summary>Point rules (missing ones are added on upgrade) and a few starter shop rewards that cost nothing to give. Admins change them all.</summary>
+    private async Task SeedPointsAsync(CancellationToken ct)
+    {
+        var first = !await db.PointRules.AnyAsync(ct);
+        var have = await db.PointRules.Select(r => r.Code).ToListAsync(ct);
+        var rules = new (string Code, string Name, int Points)[]
+        {
+            (Sureshot.Domain.Governance.PointRule.ReportOnTime, "Daily report sent on time", 10),
+            (Sureshot.Domain.Governance.PointRule.TargetsHit, "All of the day's targets met", 5),
+            (Sureshot.Domain.Governance.PointRule.StreakWeek, "A week on a 7-day streak", 30),
+            (Sureshot.Domain.Governance.PointRule.LessonDone, "Lesson finished", 10),
+            (Sureshot.Domain.Governance.PointRule.SessionAttended, "Live session attended", 20),
+            (Sureshot.Domain.Governance.PointRule.PolicyVerified, "Policy verified", 50),
+            (Sureshot.Domain.Governance.PointRule.BadgeEarned, "Badge earned", 25),
+        };
+        foreach (var (i, r) in rules.Select((r, i) => (i, r)))
+            if (!have.Contains(r.Code)) db.PointRules.Add(new Sureshot.Domain.Governance.PointRule { Code = r.Code, Name = r.Name, Points = r.Points, SortOrder = i });
+        if (first && !await db.ShopItems.AnyAsync(ct))
+            db.ShopItems.AddRange(
+                new Sureshot.Domain.Governance.ShopItem { Name = "Shout-out in the community", Description = "Your story on the community page for a day.", Icon = "megaphone", Cost = 150, SortOrder = 0 },
+                new Sureshot.Domain.Governance.ShopItem { Name = "Extra 1-to-1 mentor session", Description = "30 minutes with a mentor on a topic you choose.", Icon = "chat", Cost = 400, SortOrder = 1 },
+                new Sureshot.Domain.Governance.ShopItem { Name = "Front-row seat at the next event", Description = "A reserved seat in the first row.", Icon = "trophy", Cost = 1000, Stock = 10, SortOrder = 2 });
+        await db.SaveChangesAsync(ct);
+    }
+
     /// <summary>
     /// Starter motivation templates (English and Hindi; other languages fall back to English until an admin adds them)
     /// and the matching campaigns, paused. Templates start unapproved: an admin reviews, approves and schedules them.
@@ -222,7 +249,7 @@ public class Seeder(AppDbContext db, IPasswordService passwords, IConfiguration 
     private async Task SeedMotivationAsync(DateTimeOffset now, CancellationToken ct)
     {
         var hasTemplates = await db.NotificationTemplates.AnyAsync(ct);
-        if (hasTemplates && await db.NotificationCampaigns.AnyAsync(ct)) return;
+        var hasCampaigns = await db.NotificationCampaigns.AnyAsync(ct);
         static Dictionary<string, Sureshot.Domain.Engagement.MessageVariant> V(string enT, string enB, string hiT, string hiB) =>
             new() { ["en"] = new(enT, enB), ["hi"] = new(hiT, hiB) };
         var defs = new (string Code, string Name, Sureshot.Domain.Engagement.NotificationCategory Cat, Dictionary<string, Sureshot.Domain.Engagement.MessageVariant> V,
@@ -231,52 +258,61 @@ public class Seeder(AppDbContext db, IPasswordService passwords, IConfiguration 
             ("morning", "Morning plan", Sureshot.Domain.Engagement.NotificationCategory.Motivation,
                 V("Day {day}: plan your day, {name}", "Today's call target is {calls_target}. Open your task list and set your top three priorities.",
                   "दिन {day}: अपना दिन तय करें, {name}", "आज का कॉल लक्ष्य {calls_target} है। अपनी कार्य सूची खोलें और तीन सबसे ज़रूरी काम तय करें।"),
-                "/today", Sureshot.Domain.Engagement.Recurrence.Daily, new(8, 0), null, null, Sureshot.Domain.Engagement.AudienceCondition.Everyone),
+                "/home", Sureshot.Domain.Engagement.Recurrence.Daily, new(8, 0), null, null, Sureshot.Domain.Engagement.AudienceCondition.Everyone),
             ("afternoon", "Afternoon check", Sureshot.Domain.Engagement.NotificationCategory.Reminder,
                 V("Halfway check, {name}", "Tasks are still open for today. A few calls now keep your {streak}-day streak alive.",
                   "आधे दिन की जाँच, {name}", "आज के कुछ काम अभी बाकी हैं। अभी कुछ कॉल करके अपनी {streak} दिन की लय बनाए रखें।"),
-                "/today", Sureshot.Domain.Engagement.Recurrence.Daily, new(14, 0), null, null, Sureshot.Domain.Engagement.AudienceCondition.TasksPending),
+                "/home", Sureshot.Domain.Engagement.Recurrence.Daily, new(14, 0), null, null, Sureshot.Domain.Engagement.AudienceCondition.TasksPending),
             ("evening", "Evening report", Sureshot.Domain.Engagement.NotificationCategory.Reminder,
                 V("Close the day, {name}", "Submit today's report and plan tomorrow. Your discipline score is {discipline}.",
                   "दिन पूरा करें, {name}", "आज की रिपोर्ट भेजें और कल की योजना बनाएँ। आपका अनुशासन स्कोर {discipline} है।"),
-                "/report", Sureshot.Domain.Engagement.Recurrence.Daily, new(19, 30), null, null, Sureshot.Domain.Engagement.AudienceCondition.NotReportedToday),
+                "/home#report", Sureshot.Domain.Engagement.Recurrence.Daily, new(19, 30), null, null, Sureshot.Domain.Engagement.AudienceCondition.NotReportedToday),
             ("monday", "Monday focus", Sureshot.Domain.Engagement.NotificationCategory.Motivation,
                 V("A new week, {name}", "Set this week's targets and book your meetings early. Small steps every day build an MDRT year.",
                   "नया सप्ताह, {name}", "इस सप्ताह के लक्ष्य तय करें और मीटिंग जल्दी तय करें। हर दिन के छोटे कदम MDRT वर्ष बनाते हैं।"),
-                "/goals", Sureshot.Domain.Engagement.Recurrence.Weekly, new(8, 30), 1, null, Sureshot.Domain.Engagement.AudienceCondition.Everyone),
+                "/plan", Sureshot.Domain.Engagement.Recurrence.Weekly, new(8, 30), 1, null, Sureshot.Domain.Engagement.AudienceCondition.Everyone),
             ("midweek", "Midweek push", Sureshot.Domain.Engagement.NotificationCategory.Motivation,
                 V("Midweek, {name}", "Look at your week so far. Which follow-ups can you close by Friday?",
                   "सप्ताह का मध्य, {name}", "अब तक का सप्ताह देखें। शुक्रवार तक कौन से फ़ॉलो-अप पूरे कर सकते हैं?"),
-                "/today", Sureshot.Domain.Engagement.Recurrence.Weekly, new(9, 0), 3, null, Sureshot.Domain.Engagement.AudienceCondition.Everyone),
+                "/home", Sureshot.Domain.Engagement.Recurrence.Weekly, new(9, 0), 3, null, Sureshot.Domain.Engagement.AudienceCondition.Everyone),
             ("friday", "Friday finish", Sureshot.Domain.Engagement.NotificationCategory.Motivation,
                 V("Finish strong, {name}", "One more good day closes the week. Check your pending proposals.",
                   "मज़बूती से पूरा करें, {name}", "एक और अच्छा दिन सप्ताह पूरा करेगा। अपने बाकी प्रस्ताव देखें।"),
-                "/today", Sureshot.Domain.Engagement.Recurrence.Weekly, new(9, 0), 5, null, Sureshot.Domain.Engagement.AudienceCondition.Everyone),
+                "/home", Sureshot.Domain.Engagement.Recurrence.Weekly, new(9, 0), 5, null, Sureshot.Domain.Engagement.AudienceCondition.Everyone),
             ("weekend", "Weekly review", Sureshot.Domain.Engagement.NotificationCategory.Reminder,
                 V("Your weekly review, {name}", "Take ten minutes: what worked this week and what will you change next week?",
                   "आपकी साप्ताहिक समीक्षा, {name}", "दस मिनट निकालें: इस सप्ताह क्या अच्छा रहा और अगले सप्ताह क्या बदलेंगे?"),
-                "/today", Sureshot.Domain.Engagement.Recurrence.Weekly, new(10, 0), 6, null, Sureshot.Domain.Engagement.AudienceCondition.Everyone),
+                "/home", Sureshot.Domain.Engagement.Recurrence.Weekly, new(10, 0), 6, null, Sureshot.Domain.Engagement.AudienceCondition.Everyone),
             ("monthly", "Monthly reset", Sureshot.Domain.Engagement.NotificationCategory.Report,
                 V("New month, {name}", "Review last month's results with your mentor and confirm this month's targets.",
                   "नया महीना, {name}", "पिछले महीने के नतीजे अपने मेंटर के साथ देखें और इस महीने के लक्ष्य पक्के करें।"),
-                "/goals", Sureshot.Domain.Engagement.Recurrence.Monthly, new(9, 0), null, 1, Sureshot.Domain.Engagement.AudienceCondition.Everyone),
+                "/plan", Sureshot.Domain.Engagement.Recurrence.Monthly, new(9, 0), null, 1, Sureshot.Domain.Engagement.AudienceCondition.Everyone),
             ("inactive", "We miss you", Sureshot.Domain.Engagement.NotificationCategory.Reminder,
                 V("We haven't heard from you, {name}", "No report for three days. Reply to your mentor or file today's report; every restart counts.",
                   "आपकी खबर नहीं मिली, {name}", "तीन दिन से कोई रिपोर्ट नहीं आई। अपने मेंटर को जवाब दें या आज की रिपोर्ट भरें; हर नई शुरुआत मायने रखती है।"),
-                "/report", Sureshot.Domain.Engagement.Recurrence.Daily, new(11, 0), null, null, Sureshot.Domain.Engagement.AudienceCondition.InactiveThreeDays),
+                "/home#report", Sureshot.Domain.Engagement.Recurrence.Daily, new(11, 0), null, null, Sureshot.Domain.Engagement.AudienceCondition.InactiveThreeDays),
+            ("streak_risk", "Streak saver", Sureshot.Domain.Engagement.NotificationCategory.Reminder,
+                V("Save your {streak}-day streak, {name}", "It ends tonight without a report. It takes 30 seconds.",
+                  "अपनी {streak} दिन की लय बचाएँ, {name}", "रिपोर्ट के बिना यह आज रात टूट जाएगी। इसमें 30 सेकंड लगते हैं।"),
+                "/home#report", Sureshot.Domain.Engagement.Recurrence.Daily, new(20, 30), null, null, Sureshot.Domain.Engagement.AudienceCondition.StreakAtRisk),
+            ("league_sunday", "League reminder", Sureshot.Domain.Engagement.NotificationCategory.Motivation,
+                V("Last day of this week's league, {name}", "See your place and what earns the next points.",
+                  "इस सप्ताह की लीग का आख़िरी दिन, {name}", "अपना स्थान देखें और जानें कि अगले अंक कैसे मिलेंगे।"),
+                "/more/rewards", Sureshot.Domain.Engagement.Recurrence.Weekly, new(11, 0), 7, null, Sureshot.Domain.Engagement.AudienceCondition.Everyone),
         };
         var owner = await db.UserRoles.Where(r => r.Role!.Code == SystemRoles.SuperAdmin).OrderBy(r => r.GrantedAt).Select(r => (Guid?)r.UserId).FirstOrDefaultAsync(ct);
         if (hasTemplates && owner is null) return;
+        var campaignTemplates = (await db.NotificationCampaigns.Select(c => c.TemplateId).ToListAsync(ct)).ToHashSet();
         var existing = await db.NotificationTemplates.ToDictionaryAsync(t => t.Code, ct);
         foreach (var d in defs)
         {
+            // Templates cannot be deleted, so a missing one is new in this release.
             if (!existing.TryGetValue(d.Code, out var t))
             {
-                if (hasTemplates) continue;
                 t = new Sureshot.Domain.Engagement.NotificationTemplate { Code = d.Code, Name = d.Name, Category = d.Cat, Variants = d.V, Link = d.Link, UpdatedAt = now };
                 db.NotificationTemplates.Add(t);
             }
-            if (owner is { } o)
+            if (owner is { } o && !campaignTemplates.Contains(t.Id) && (!hasCampaigns || !existing.ContainsKey(d.Code)))
                 db.NotificationCampaigns.Add(new Sureshot.Domain.Engagement.NotificationCampaign
                 {
                     Name = d.Name, TemplateId = t.Id, Category = d.Cat, Condition = d.Cond, Recurrence = d.R, SendAt = d.At, DayOfWeek = d.Dow, DayOfMonth = d.Dom,

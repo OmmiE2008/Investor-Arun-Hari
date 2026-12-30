@@ -47,6 +47,8 @@ public class ReliabilityTests(TestApp app)
             // Enrolled before yesterday, so yesterday counts as a missed day.
             var enrolment = await db.Enrolments.FirstAsync(e => e.UserId == agentId);
             enrolment.EnrolledAt = DateTimeOffset.UtcNow.AddDays(-3);
+            // No grace after midnight, so yesterday is closed whatever the time of day this test runs.
+            await db.Cohorts.Where(c => c.Id == cohortId).ExecuteUpdateAsync(s => s.SetProperty(c => c.ReportGraceMinutes, 0));
             db.AgentAssignments.Add(new AgentAssignment { StaffUserId = mentorId, AgentUserId = agentId, AssignedAt = DateTimeOffset.UtcNow });
             db.Competitions.Add(new Competition { CohortId = cohortId, Name = "Sprint", Description = "", Metric = CompetitionMetric.VerifiedPolicies, StartDate = today.AddDays(-1), EndDate = today.AddDays(5), IsPublished = true, CreatedAt = DateTimeOffset.UtcNow });
             await db.SaveChangesAsync();

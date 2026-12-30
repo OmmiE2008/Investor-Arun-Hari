@@ -53,6 +53,12 @@ public enum AudienceCondition
     NotReportedToday = 1,
     InactiveThreeDays = 2,
     TasksPending = 3,
+    /// <summary>On a streak of three days or more that ends tonight without a report.</summary>
+    StreakAtRisk = 4,
+    GoalsNotSet = 5,
+    AssessmentPending = 6,
+    /// <summary>Reported today: for praise.</summary>
+    ReportedToday = 7,
 }
 
 /// <summary>A scheduled send of one template to a filtered audience (blueprint FR-NOTIF-001/002, AD15/AD16).</summary>

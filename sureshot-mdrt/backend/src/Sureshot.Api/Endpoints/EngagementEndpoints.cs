@@ -19,6 +19,7 @@ public static class EngagementEndpoints
         me.MapPut("/preferences", (PreferencesDto req, PreferenceService svc, CancellationToken ct) => svc.SaveAsync(req, ct));
         me.MapPost("/devices", async (RegisterDeviceRequest req, PreferenceService svc, CancellationToken ct) => { await svc.RegisterDeviceAsync(req, ct); return Results.NoContent(); });
         me.MapPost("/devices/remove", async (UnregisterDeviceRequest req, PreferenceService svc, CancellationToken ct) => { await svc.UnregisterDeviceAsync(req.Token, ct); return Results.NoContent(); });
+        me.MapGet("/devices/key", async (IWebPushKeys keys, CancellationToken ct) => new { publicKey = await keys.PublicKeyAsync(ct) });
         me.MapGet("/sessions", (PreferenceService svc, ICurrentUser cu, CancellationToken ct) => svc.SessionsAsync((cu as HttpCurrentUser)?.SessionId, ct));
         me.MapDelete("/sessions/{familyId:guid}", async (Guid familyId, PreferenceService svc, CancellationToken ct) => { await svc.SignOutSessionAsync(familyId, ct); return Results.NoContent(); });
 
@@ -35,6 +36,8 @@ public static class EngagementEndpoints
         a.MapPost("/campaigns/{id:guid}/send-now", async (Guid id, CampaignService svc, CancellationToken ct) => new { recipients = await svc.SendNowAsync(id, ct) });
         a.MapGet("/deliveries", (Guid? campaignId, DeliveryStatus? status, DeliveryService svc, CancellationToken ct) => svc.StatsAsync(campaignId, status, ct));
         a.MapPost("/deliveries/retry", async (Guid? campaignId, DeliveryService svc, CancellationToken ct) => new { requeued = await svc.RetryFailedAsync(campaignId, ct) });
+        a.MapPost("/quick/audience", (QuickAudienceRequest req, CampaignService svc, CancellationToken ct) => svc.QuickAudienceAsync(req, ct));
+        a.MapPost("/quick", async (QuickMessageRequest req, CampaignService svc, CancellationToken ct) => new { recipients = await svc.QuickSendAsync(req, ct) });
         a.MapPost("/agents/{id:guid}/poke", async (Guid id, PokeRequest req, CampaignService svc, CancellationToken ct) => { await svc.PokeAsync(id, req, ct); return Results.NoContent(); });
     }
 }

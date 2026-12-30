@@ -269,9 +269,9 @@ public class IntelligenceService(IAppDbContext db, ICurrentUser current, IClock 
             if (enrol.Cohort.Day1Date is { } d1) list.Add(new(new DateTimeOffset(d1.ToDateTime(enrol.Cohort.Day1Time), TimeSpan.FromHours(5.5)), "day1", "Day 1 of the programme", null, null));
             var reports = await db.DailyReports.AsNoTracking().Where(r => r.EnrolmentId == enrol.Id).OrderBy(r => r.Date).Select(r => new { r.ProgrammeDay, r.SubmittedAt }).ToListAsync(ct);
             foreach (var r in reports.Where(r => r.ProgrammeDay is 1 or 7 or 30 or 50 or 100 or 150 or 200 or 250 or 300 or 365))
-                list.Add(new(r.SubmittedAt, "report_milestone", $"Reported on day {r.ProgrammeDay}", null, "/today"));
+                list.Add(new(r.SubmittedAt, "report_milestone", $"Reported on day {r.ProgrammeDay}", null, "/more/history"));
             var goals = await db.GoalVersions.AsNoTracking().Where(g => g.EnrolmentId == enrol.Id).Select(g => new { g.VersionNumber, g.LockedAt }).ToListAsync(ct);
-            foreach (var g in goals) list.Add(new(g.LockedAt, "goal", g.VersionNumber == 1 ? "Annual goal locked" : $"Goal revised (version {g.VersionNumber})", null, "/goals"));
+            foreach (var g in goals) list.Add(new(g.LockedAt, "goal", g.VersionNumber == 1 ? "Annual goal locked" : $"Goal revised (version {g.VersionNumber})", null, "/plan"));
             var policies = await db.BusinessEntries.AsNoTracking().Where(b => b.EnrolmentId == enrol.Id && b.Status == VerificationStatus.Verified).OrderBy(b => b.Date)
                 .Select(b => new { b.Date, b.FirstYearPremium }).ToListAsync(ct);
             for (var i = 0; i < policies.Count; i++)

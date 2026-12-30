@@ -80,6 +80,9 @@ public interface IAppDbContext
     DbSet<RewardLedgerEntry> RewardLedger { get; }
     DbSet<Achievement> Achievements { get; }
     DbSet<AgentAchievement> AgentAchievements { get; }
+    DbSet<PointRule> PointRules { get; }
+    DbSet<PointEntry> PointEntries { get; }
+    DbSet<ShopItem> ShopItems { get; }
     DbSet<AgentGroup> AgentGroups { get; }
     DbSet<GroupMember> GroupMembers { get; }
     DbSet<GroupMessage> GroupMessages { get; }

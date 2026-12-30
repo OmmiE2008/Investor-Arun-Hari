@@ -484,7 +484,7 @@ public class HomeService(IAppDbContext db, ICurrentUser current, IClock clock, E
             assessmentState is "not_started" or "in_progress" ? new("assessment", "/assessment")
             : On("goals") && !goalsLocked && assessmentState is "done" or "off" or "not_assigned" ? new("goals", "/plan")
             : reportState == "due" ? new("report", "/home#report")
-            : events.FirstOrDefault(x => x.Date == today && x.Kind == EventKind.Webinar && !x.Attended) is { } w ? new("webinar", $"/calendar?event={w.Id}")
+            : events.FirstOrDefault(x => x.Date == today && x.Kind == EventKind.Webinar && !x.Attended) is { } w ? new("webinar", "/more/calendar")
             : On("academy") ? new("learn", "/learn") : null;
 
         var perf = day is not null ? await performance.ForAsync(e, discipline, progress, ct) : null;

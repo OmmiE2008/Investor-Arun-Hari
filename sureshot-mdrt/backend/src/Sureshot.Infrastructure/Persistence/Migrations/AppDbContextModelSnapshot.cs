@@ -645,6 +645,10 @@ namespace Sureshot.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("link");
 
+                    b.Property<DateTimeOffset?>("PushedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("pushed_at");
+
                     b.Property<DateTimeOffset?>("ReadAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("read_at");
@@ -2216,6 +2220,88 @@ namespace Sureshot.Infrastructure.Persistence.Migrations
                     b.ToTable("penalty_ledger", "governance");
                 });
 
+            modelBuilder.Entity("Sureshot.Domain.Governance.PointEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<Guid?>("ByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("by_user_id");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer")
+                        .HasColumnName("kind");
+
+                    b.Property<int>("Points")
+                        .HasColumnType("integer")
+                        .HasColumnName("points");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("RuleCode")
+                        .HasColumnType("text")
+                        .HasColumnName("rule_code");
+
+                    b.Property<string>("SourceKey")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("source_key");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_point_entries");
+
+                    b.HasIndex("At")
+                        .HasDatabaseName("ix_point_entries_at");
+
+                    b.HasIndex("UserId", "SourceKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_point_entries_user_id_source_key");
+
+                    b.ToTable("point_entries", "governance");
+                });
+
+            modelBuilder.Entity("Sureshot.Domain.Governance.PointRule", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasColumnType("text")
+                        .HasColumnName("code");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<int>("Points")
+                        .HasColumnType("integer")
+                        .HasColumnName("points");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.HasKey("Code")
+                        .HasName("pk_point_rules");
+
+                    b.ToTable("point_rules", "governance");
+                });
+
             modelBuilder.Entity("Sureshot.Domain.Governance.Reward", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2346,6 +2432,54 @@ namespace Sureshot.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_reward_ledger_reward_id");
 
                     b.ToTable("reward_ledger", "governance");
+                });
+
+            modelBuilder.Entity("Sureshot.Domain.Governance.ShopItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Cost")
+                        .HasColumnType("integer")
+                        .HasColumnName("cost");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("description");
+
+                    b.Property<string>("Icon")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("icon");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.Property<int?>("Stock")
+                        .HasColumnType("integer")
+                        .HasColumnName("stock");
+
+                    b.HasKey("Id")
+                        .HasName("pk_shop_items");
+
+                    b.ToTable("shop_items", "governance", t =>
+                        {
+                            t.HasCheckConstraint("ck_shop_cost", "cost > 0");
+
+                            t.HasCheckConstraint("ck_shop_stock", "stock IS NULL OR stock >= 0");
+                        });
                 });
 
             modelBuilder.Entity("Sureshot.Domain.Identity.AccessRequest", b =>

@@ -9,7 +9,7 @@ using Sureshot.Domain.Programme;
 namespace Sureshot.Application.Daily;
 
 /// <summary>Reminds agents who have not reported shortly before the cut-off. Safe to run repeatedly: each reminder is sent once per day.</summary>
-public class ReminderJob(IAppDbContext db, IClock clock, SettingsService settings, PlatformService platform, EnrolmentLookup enrolments, IPushSender push)
+public class ReminderJob(IAppDbContext db, IClock clock, SettingsService settings, PlatformService platform, EnrolmentLookup enrolments)
 {
     public async Task<int> RunAsync(CancellationToken ct = default)
     {
@@ -38,7 +38,6 @@ public class ReminderJob(IAppDbContext db, IClock clock, SettingsService setting
                     UserId = userId, Kind = "report_due", Title = "Report today's activity",
                     Body = $"Reporting closes at {c.DailyReportCutoff:HH\\:mm}. It takes 30 seconds.", Link = "/home", DedupKey = key, CreatedAt = now,
                 });
-                await push.SendAsync(userId, "Report today's activity", "It takes 30 seconds.", "/home", ct);
             }
             sent += due.Count;
             await db.SaveChangesAsync(ct);

@@ -24,6 +24,32 @@ public interface IChannelSender
     Task<ChannelResult> SendAsync(ChannelMessage message, CancellationToken ct);
 }
 
+/// <summary>The server's public key that browsers need before they accept its notifications.</summary>
+public interface IWebPushKeys
+{
+    Task<string> PublicKeyAsync(CancellationToken ct = default);
+}
+
+/// <summary>Browser push addresses are supplied by the browser, so only the real push services are ever contacted.</summary>
+public static class WebPushEndpoint
+{
+    private static readonly string[] Hosts = { "fcm.googleapis.com", "updates.push.services.mozilla.com" };
+    private static readonly string[] Suffixes = { ".push.services.mozilla.com", ".notify.windows.com", ".push.apple.com" };
+
+    public static bool IsAllowed(string subscriptionJson)
+    {
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(subscriptionJson);
+            var root = doc.RootElement;
+            return Uri.TryCreate(root.GetProperty("endpoint").GetString(), UriKind.Absolute, out var u) && u.Scheme == "https" && u.IsDefaultPort && u.UserInfo.Length == 0
+                && (Hosts.Contains(u.Host) || Suffixes.Any(s => u.Host.EndsWith(s, StringComparison.Ordinal)))
+                && root.GetProperty("keys").GetProperty("p256dh").GetString() is { Length: > 0 } && root.GetProperty("keys").GetProperty("auth").GetString() is { Length: > 0 };
+        }
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException) { return false; }
+    }
+}
+
 // ---------- Templates ----------
 
 public record TemplateDto(Guid Id, string Code, string Name, NotificationCategory Category, Dictionary<string, MessageVariant> Variants, string? Link,
@@ -41,6 +67,10 @@ public record SaveCampaignRequest(string Name, Guid TemplateId, Guid? CohortId, 
 public record PreviewSample(string Locale, int Recipients, string Title, string Body, bool Fallback);
 public record CampaignPreview(int Recipients, List<PreviewSample> Samples, List<string> ChannelsReady, List<string> ChannelsNotConfigured);
 public record PokeRequest(string Message);
+/// <summary>A message written now, to a chosen audience. The request id makes a double tap harmless.</summary>
+public record QuickMessageRequest(Guid RequestId, string Title, string Body, string? Link, AudienceCondition Condition, Guid? CohortId, List<Guid>? GroupIds, List<string>? Bands, List<Guid>? AgentIds, bool Push);
+public record QuickAudienceRequest(AudienceCondition Condition, Guid? CohortId, List<Guid>? GroupIds, List<string>? Bands, List<Guid>? AgentIds);
+public record QuickAudience(int Recipients, List<string> Names, List<Guid> AgentIds, int WithPhone);
 public record DeliveryRow(Guid Id, Guid UserId, string Name, string Channel, string Title, DeliveryStatus Status, int Attempts, string? LastError, string? Locale,
     bool LocaleFallback, DateTimeOffset CreatedAt, DateTimeOffset? SentAt, Guid? CampaignId);
 public record DeliveryStats(Dictionary<string, Dictionary<string, int>> ByChannel, List<DeliveryRow> Recent);
@@ -269,9 +299,22 @@ public class CampaignService(IAppDbContext db, ICurrentUser current, IClock cloc
         {
             var cohort = r.e.Cohort!;
             var today = enrolments.Today(cohort);
+            var dayNumber = EnrolmentLookup.DayNumber(cohort, today);
+            // Before day 1 and after the last day there is nothing to report or plan, so routine messages stay quiet.
+            if (dayNumber is null && (c.Category is NotificationCategory.Reminder or NotificationCategory.Motivation || c.Condition is AudienceCondition.NotReportedToday or AudienceCondition.TasksPending
+                or AudienceCondition.InactiveThreeDays or AudienceCondition.StreakAtRisk)) continue;
+            // Nobody owes a report on a holiday or approved leave.
+            if (c.Condition is AudienceCondition.NotReportedToday or AudienceCondition.TasksPending or AudienceCondition.StreakAtRisk
+                && (await daily.NonWorkingDaysAsync(r.e, cohort, ct)).Contains(today)) continue;
             switch (c.Condition)
             {
-                case AudienceCondition.NotReportedToday when await db.DailyReports.AnyAsync(x => x.EnrolmentId == r.e.Id && x.Date == today, ct): continue;
+                case AudienceCondition.StreakAtRisk or AudienceCondition.NotReportedToday when await db.DailyReports.AnyAsync(x => x.EnrolmentId == r.e.Id && x.Date == today, ct): continue;
+                case AudienceCondition.ReportedToday when !await db.DailyReports.AnyAsync(x => x.EnrolmentId == r.e.Id && x.Date == today, ct): continue;
+                case AudienceCondition.GoalsNotSet when await db.GoalCurrents.AnyAsync(g => g.EnrolmentId == r.e.Id, ct): continue;
+                case AudienceCondition.AssessmentPending when !await db.AssessmentAssignments.AnyAsync(a => a.CohortId == cohort.Id, ct)
+                    || await db.AssessmentAttempts.AnyAsync(a => a.UserId == r.Id && a.Status == Sureshot.Domain.Assessment.AttemptStatus.Submitted, ct): continue;
+                // Someone who joined or started less than three days ago has not gone quiet.
+                case AudienceCondition.InactiveThreeDays when dayNumber <= 3 || r.e.EnrolledAt > clock.UtcNow.AddDays(-3): continue;
                 case AudienceCondition.InactiveThreeDays when await db.DailyReports.AnyAsync(x => x.EnrolmentId == r.e.Id && x.Date >= today.AddDays(-3), ct): continue;
                 case AudienceCondition.TasksPending when await db.DailyReports.AnyAsync(x => x.EnrolmentId == r.e.Id && x.Date == today, ct)
                                                          && await db.TaskEntries.AnyAsync(x => x.EnrolmentId == r.e.Id && x.Date == today, ct): continue;
@@ -279,6 +322,7 @@ public class CampaignService(IAppDbContext db, ICurrentUser current, IClock cloc
             if (await db.LeaveRequests.AnyAsync(l => l.EnrolmentId == r.e.Id && l.Status == LeaveStatus.Approved && l.From <= today && l.To >= today, ct)
                 && c.Category is NotificationCategory.Reminder or NotificationCategory.Motivation) continue;
             var disc = await daily.DisciplineAsync(r.e, ct);
+            if (c.Condition == AudienceCondition.StreakAtRisk && disc.Streak < 3) continue;
             if (c.Bands.Count > 0)
             {
                 var perf = await performance.ForAsync(r.e, disc, await business.ProgressAsync(r.e, ct), ct);
@@ -310,6 +354,58 @@ public class CampaignService(IAppDbContext db, ICurrentUser current, IClock cloc
     private static CampaignDto ToDto(NotificationCampaign c, string templateName) => new(c.Id, c.Name, c.TemplateId, templateName, c.Category, c.CohortId, c.GroupIds, c.Locales,
         c.MinYears, c.MaxYears, c.Bands, c.AgentIds, c.Condition, c.Channels, c.Recurrence, c.SendAt, c.Date, c.DayOfWeek, c.DayOfMonth, c.Status, c.LastRunAt, c.LastRunRecipients);
 
+    // ----- quick messages -----
+
+    private static NotificationCampaign QuickFilter(AudienceCondition condition, Guid? cohortId, List<Guid>? groups, List<string>? bands, List<Guid>? agents)
+    {
+        if (bands?.Any(b => b is not ("green" or "amber" or "red")) == true) throw AppException.Validation("campaign.band", "Bands are green, amber or red.");
+        return new NotificationCampaign { Category = NotificationCategory.Announcement, Condition = condition, CohortId = cohortId, GroupIds = groups ?? new(), Bands = bands ?? new(), AgentIds = agents ?? new() };
+    }
+
+    private async Task RequireSendAsync(Guid me, Guid? cohortId, CancellationToken ct)
+    {
+        if (cohortId is { } cid) await access.RequireCohortAsync(me, Permissions.NotifySend, cid, ct);
+        else await access.RequirePermissionAsync(me, Permissions.NotifySend, ct);
+    }
+
+    /// <summary>Who a quick message would reach right now, before anything is sent.</summary>
+    public async Task<QuickAudience> QuickAudienceAsync(QuickAudienceRequest req, CancellationToken ct = default)
+    {
+        var me = current.RequireUserId();
+        await RequireSendAsync(me, req.CohortId, ct);
+        var audience = await AudienceAsync(QuickFilter(req.Condition, req.CohortId, req.GroupIds, req.Bands, req.AgentIds), me, ct);
+        var ids = audience.Select(a => a.UserId).ToList();
+        var names = await db.Users.Where(u => ids.Contains(u.Id)).OrderBy(u => u.FullName).Select(u => u.FullName).Take(8).ToListAsync(ct);
+        var phones = await db.Devices.Where(d => ids.Contains(d.UserId) && d.InvalidatedAt == null).Select(d => d.UserId).Distinct().CountAsync(ct);
+        return new QuickAudience(ids.Count, names, ids, phones);
+    }
+
+    /// <summary>Writes and sends a message at once. {name}, {streak} and the other tokens are filled in per person.</summary>
+    public async Task<int> QuickSendAsync(QuickMessageRequest req, CancellationToken ct = default)
+    {
+        var me = current.RequireUserId();
+        await RequireSendAsync(me, req.CohortId, ct);
+        var title = req.Title?.Trim() ?? "";
+        var body = req.Body?.Trim() ?? "";
+        if (title.Length is < 2 or > 120 || body.Length is < 2 or > 1000) throw AppException.Validation("message.text", "Add a title (up to 120 characters) and a message (up to 1000).");
+        if (req.RequestId == Guid.Empty) throw AppException.Validation("message.request", "The request id is missing.");
+        if (!Links.IsSafe(req.Link) && !(req.Link?.StartsWith('/') ?? false)) throw AppException.Validation("template.link", "Links must be an app path or start with https://");
+        var link = string.IsNullOrWhiteSpace(req.Link) ? null : req.Link.Trim();
+        var audience = await AudienceAsync(QuickFilter(req.Condition, req.CohortId, req.GroupIds, req.Bands, req.AgentIds), me, ct);
+        var dedup = "quick:" + req.RequestId;
+        var already = (await db.Notifications.Where(n => n.DedupKey == dedup).Select(n => n.UserId).ToListAsync(ct)).ToHashSet();
+        var channels = req.Push ? new List<string> { "in_app", "push" } : new List<string> { "in_app" };
+        var n = 0;
+        foreach (var a in audience.Where(a => !already.Contains(a.UserId)))
+        {
+            await deliveries.SendAsync(a.UserId, NotificationCategory.Announcement, Render(title, a.Tokens), Render(body, a.Tokens), link, channels, a.Locale, false, null, null, dedup, ct);
+            n++;
+        }
+        audit.Record("message.quick_sent", "notification", null, after: new { title, req.Condition, req.CohortId, req.Bands, recipients = n, req.Push });
+        await db.SaveChangesAsync(ct);
+        return n;
+    }
+
     // ----- personal pokes -----
 
     /// <summary>A personal message or motivational nudge from an admin or mentor to one agent.</summary>
@@ -332,15 +428,57 @@ public class DeliveryService(IAppDbContext db, ICurrentUser current, IClock cloc
 {
     public const int MaxAttempts = 5;
 
-    public bool IsConfigured(string channel) => senders.Any(s => s.Channel == channel && s.IsConfigured);
+    /// <summary>Push is ready when either Firebase (store apps) or web push (the web app) is available.</summary>
+    public bool IsConfigured(string channel) => senders.Any(s => (s.Channel == channel || (channel == "push" && s.Channel == "webpush")) && s.IsConfigured);
+
+    private static NotificationCategory CategoryOf(string kind) => kind switch
+    {
+        "motivation" => NotificationCategory.Motivation,
+        "recognition" or "achievement" or "reward" or "points" => NotificationCategory.Recognition,
+        "report" => NotificationCategory.Report,
+        "reminder" or "report_due" or "report_missed" or "task" or "assessment" or "goal" or "webinar" or "competition" or "slot" => NotificationCategory.Reminder,
+        _ => NotificationCategory.Announcement,
+    };
+
+    /// <summary>
+    /// Sends the phone copy of every other notification (query replies, approvals, badges, reminders). Campaigns and pokes queue their own.
+    /// Only looks one hour back, so a restart never floods anyone with old news.
+    /// </summary>
+    public async Task<int> FanOutAsync(CancellationToken ct = default)
+    {
+        var now = clock.UtcNow;
+        var since = now.AddHours(-1);
+        var fresh = await db.Notifications.Where(n => n.PushedAt == null && n.ReadAt == null && n.CreatedAt > since).OrderBy(n => n.CreatedAt).Take(1000).ToListAsync(ct);
+        if (fresh.Count == 0) return 0;
+        var users = fresh.Select(n => n.UserId).Distinct().ToList();
+        // People without a registered phone or browser get no delivery row: there is nothing to deliver to.
+        var reachable = (await db.Devices.Where(d => users.Contains(d.UserId) && d.InvalidatedAt == null).Select(d => d.UserId).Distinct().ToListAsync(ct)).ToHashSet();
+        var queued = 0;
+        foreach (var n in fresh)
+        {
+            n.PushedAt = now;
+            if (!reachable.Contains(n.UserId)) continue;
+            await QueueAsync(n, CategoryOf(n.Kind), new() { "push" }, null, false, null, null, ct);
+            queued++;
+        }
+        await db.SaveChangesAsync(ct);
+        return queued;
+    }
 
     /// <summary>Queues one message: in-app at once, other channels as deliveries that respect opt-outs and quiet hours.</summary>
     public async Task SendAsync(Guid userId, NotificationCategory category, string title, string body, string? link, List<string> channels, string? locale, bool fallback,
         string? whatsAppTemplate, Guid? campaignId, string? dedupKey, CancellationToken ct)
     {
         var now = clock.UtcNow;
-        var n = new Domain.Daily.Notification { UserId = userId, Kind = category.ToString().ToLowerInvariant(), Title = title, Body = body, Link = link, DedupKey = dedupKey, CreatedAt = now };
+        var n = new Domain.Daily.Notification { UserId = userId, Kind = category.ToString().ToLowerInvariant(), Title = title, Body = body, Link = link, DedupKey = dedupKey, CreatedAt = now, PushedAt = now };
         db.Notifications.Add(n);
+        await QueueAsync(n, category, channels, locale, fallback, whatsAppTemplate, campaignId, ct);
+    }
+
+    private async Task QueueAsync(Domain.Daily.Notification n, NotificationCategory category, List<string> channels, string? locale, bool fallback, string? whatsAppTemplate, Guid? campaignId, CancellationToken ct)
+    {
+        var now = clock.UtcNow;
+        var (userId, title, body, link) = (n.UserId, n.Title, n.Body, n.Link);
         var pref = await db.UserPreferences.AsNoTracking().FirstOrDefaultAsync(p => p.UserId == userId, ct) ?? new UserPreference { UserId = userId };
         var muted = pref.MutedCategories.Contains(category) && category is not (NotificationCategory.Poke or NotificationCategory.Announcement);
         var tz = await db.Enrolments.Where(e => e.UserId == userId && e.Status == EnrolmentStatus.Active).Select(e => e.Cohort!.TimeZone).FirstOrDefaultAsync(ct) ?? "Asia/Kolkata";
@@ -382,30 +520,43 @@ public class DeliveryService(IAppDbContext db, ICurrentUser current, IClock cloc
         var sent = 0;
         foreach (var d in due)
         {
-            var sender = senders.FirstOrDefault(s => s.Channel == d.Channel && s.IsConfigured);
-            if (sender is null) { d.Status = DeliveryStatus.NotConfigured; d.LastError = $"{d.Channel} provider not set up"; continue; }
-            var addresses = await AddressesAsync(d, ct);
-            if (addresses.Count == 0) { d.Status = DeliveryStatus.Skipped; d.LastError = d.Channel == "push" ? "no registered device" : "no address"; continue; }
-            d.Attempts++;
-            ChannelResult? last = null;
-            foreach (var (address, deviceId) in addresses)
-            {
-                var wa = d.Channel == "whatsapp" && d.Body.StartsWith('[') ? d.Body[1..d.Body.IndexOf(']')] : null;
-                last = await sender.SendAsync(new ChannelMessage(d.UserId, address, d.Title, d.Body, d.Link, d.Locale, wa), ct);
-                if (last.InvalidAddress && deviceId is { } dev)
-                    await db.Devices.Where(x => x.Id == dev).ExecuteUpdateAsync(s => s.SetProperty(x => x.InvalidatedAt, now), ct);
-                if (last.Ok) break;
-            }
-            if (last is { Ok: true }) { d.Status = DeliveryStatus.Sent; d.SentAt = now; d.ProviderMessageId = last.MessageId; d.LastError = null; sent++; }
-            else
-            {
-                d.LastError = last?.Error ?? "unknown error";
-                if (d.Attempts >= MaxAttempts) d.Status = DeliveryStatus.Failed;
-                else { d.Status = DeliveryStatus.Queued; d.NextAttemptAt = now.AddMinutes(Math.Pow(2, d.Attempts) * 5); }
-            }
+            // One bad message must not hold up the rest, and each result is saved at once so a restart never sends twice.
+            try { if (await DeliverAsync(d, now, ct)) sent++; }
+            catch (Exception ex) when (ex is not OperationCanceledException) { Failed(d, now, ex.Message); }
+            await db.SaveChangesAsync(ct);
         }
-        await db.SaveChangesAsync(ct);
         return sent;
+    }
+
+    private static void Failed(NotificationDelivery d, DateTimeOffset now, string? error)
+    {
+        d.LastError = error ?? "unknown error";
+        if (d.Attempts >= MaxAttempts) d.Status = DeliveryStatus.Failed;
+        else { d.Status = DeliveryStatus.Queued; d.NextAttemptAt = now.AddMinutes(Math.Pow(2, d.Attempts) * 5); }
+    }
+
+    private async Task<bool> DeliverAsync(NotificationDelivery d, DateTimeOffset now, CancellationToken ct)
+    {
+        if (!IsConfigured(d.Channel)) { d.Status = DeliveryStatus.NotConfigured; d.LastError = $"{d.Channel} provider not set up"; return false; }
+        var addresses = await AddressesAsync(d, ct);
+        if (addresses.Count == 0) { d.Status = DeliveryStatus.Skipped; d.LastError = d.Channel == "push" ? "no registered device" : "no address"; return false; }
+        d.Attempts++;
+        ChannelResult? ok = null, last = null;
+        foreach (var (address, deviceId) in addresses)
+        {
+            var wa = d.Channel == "whatsapp" && d.Body.StartsWith('[') ? d.Body[1..d.Body.IndexOf(']')] : null;
+            // A browser's push address is a small JSON document; a store app's is a Firebase token.
+            var channel = d.Channel == "push" && address.StartsWith('{') ? "webpush" : d.Channel;
+            var sender = senders.FirstOrDefault(s => s.Channel == channel && s.IsConfigured);
+            if (sender is null) { last ??= new ChannelResult(false, null, $"{channel} provider not set up"); continue; }
+            var result = await sender.SendAsync(new ChannelMessage(d.UserId, address, d.Title, d.Body, d.Link, d.Locale, wa), ct);
+            if (result.InvalidAddress && deviceId is { } dev)
+                await db.Devices.Where(x => x.Id == dev).ExecuteUpdateAsync(s => s.SetProperty(x => x.InvalidatedAt, now), ct);
+            if (result.Ok) ok ??= result; else last = result;
+        }
+        if (ok is null) { Failed(d, now, last?.Error); return false; }
+        d.Status = DeliveryStatus.Sent; d.SentAt = now; d.ProviderMessageId = ok.MessageId; d.LastError = null;
+        return true;
     }
 
     private async Task<List<(string Address, Guid? DeviceId)>> AddressesAsync(NotificationDelivery d, CancellationToken ct)
@@ -478,6 +629,7 @@ public class PreferenceService(IAppDbContext db, ICurrentUser current, IClock cl
         var me = current.RequireUserId();
         if (string.IsNullOrWhiteSpace(req.Token) || req.Token.Length > 4096) throw AppException.Validation("device.token", "Invalid device token.");
         if (req.Platform is not ("android" or "ios" or "web")) throw AppException.Validation("device.platform", "Platform is android, ios or web.");
+        if ((req.Platform == "web" || req.Token.StartsWith('{')) && !WebPushEndpoint.IsAllowed(req.Token)) throw AppException.Validation("device.endpoint", "This browser's push service is not supported.");
         var d = await db.Devices.FirstOrDefaultAsync(x => x.Token == req.Token, ct);
         if (d is null) { d = new Device { Token = req.Token, RegisteredAt = clock.UtcNow }; db.Devices.Add(d); }
         d.UserId = me; d.Platform = req.Platform; d.AppVersion = req.AppVersion; d.LastSeenAt = clock.UtcNow; d.InvalidatedAt = null;

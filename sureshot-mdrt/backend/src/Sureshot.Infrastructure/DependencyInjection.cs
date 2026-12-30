@@ -60,7 +60,6 @@ public static class DependencyInjection
         services.AddScoped<AssessmentService>();
         services.AddScoped<AssessmentAdminService>();
         services.AddScoped<GoalService>();
-        services.AddSingleton<IPushSender, NoPushSender>();
         services.AddScoped<NotificationService>();
         services.AddScoped<DailyService>();
         services.AddScoped<ReminderJob>();
@@ -83,9 +82,13 @@ public static class DependencyInjection
         services.AddScoped<CaseService>();
         services.AddScoped<RewardService>();
         services.AddScoped<AchievementService>();
+        services.AddScoped<PointsService>();
         services.AddOptions<ChannelOptions>().Bind(config.GetSection(ChannelOptions.Section));
         services.AddHttpClient("channels", c => c.Timeout = TimeSpan.FromSeconds(20));
         services.AddSingleton<IChannelSender, FcmSender>();
+        services.AddSingleton<WebPushSender>();
+        services.AddSingleton<IChannelSender>(sp => sp.GetRequiredService<WebPushSender>());
+        services.AddSingleton<IWebPushKeys>(sp => sp.GetRequiredService<WebPushSender>());
         services.AddSingleton<IChannelSender, WhatsAppSender>();
         services.AddSingleton<IChannelSender, SmtpEmailSender>();
         services.AddScoped<DeliveryService>();

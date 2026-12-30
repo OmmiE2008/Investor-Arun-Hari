@@ -106,7 +106,7 @@ public class PrivacyService(IAppDbContext db, ICurrentUser current, IClock clock
         audit.Record(req.Approve ? "privacy.completed" : "privacy.rejected", "privacy_request", r.Id, r.DecisionNote, after: new { r.Kind, r.UserId });
         if (r.Kind != PrivacyRequestKind.Deletion || !req.Approve)
             notifications.Notify(r.UserId, "privacy", req.Approve ? "Your data request is complete" : "Your data request was not approved",
-                r.DecisionNote ?? (r.Kind == PrivacyRequestKind.Export ? "Your data is ready to download in Settings." : "Your request has been handled."), "/me/privacy");
+                r.DecisionNote ?? (r.Kind == PrivacyRequestKind.Export ? "Your data is ready to download in Settings." : "Your request has been handled."), "/more/privacy");
         await db.SaveChangesAsync(ct);
         var name = await db.Users.Where(u => u.Id == r.UserId).Select(u => u.FullName).FirstOrDefaultAsync(ct);
         return ToDto(r, name);

@@ -87,6 +87,8 @@ public class Notification : Entity
     public string? DedupKey { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset? ReadAt { get; set; }
+    /// <summary>When the phone copy was queued (or decided against). Null means the delivery job still has to look at it.</summary>
+    public DateTimeOffset? PushedAt { get; set; }
 }
 
 public enum TaskType

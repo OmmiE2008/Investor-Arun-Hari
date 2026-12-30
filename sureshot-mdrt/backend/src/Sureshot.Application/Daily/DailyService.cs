@@ -9,7 +9,9 @@ using Sureshot.Domain.Programme;
 
 namespace Sureshot.Application.Daily;
 
-public record ReportDto(Guid Id, DateOnly Date, int ProgrammeDay, Dictionary<string, decimal> Values, string? Note, ReportStatus Status, DateTimeOffset SubmittedAt, bool Editable);
+public record ReportDto(Guid Id, DateOnly Date, int ProgrammeDay, Dictionary<string, decimal> Values, string? Note, ReportStatus Status, DateTimeOffset SubmittedAt, bool Editable, ReportAward? Award = null);
+/// <summary>What sending the report earned, for the celebration on screen.</summary>
+public record ReportAward(int Points, int Badges, string? NewLevel);
 public record SaveReportRequest(DateOnly Date, Dictionary<string, decimal> Values, string? Note);
 /// <summary>Discipline in the brief's terms. Score is overall; Today, Week and Month are period scores; null means "not applicable".</summary>
 public record Discipline(int? Score, int Streak, int OnTime, int Late, int Missed, int EligibleDays, int? Trend = null, int? Today = null, int? Week = null,

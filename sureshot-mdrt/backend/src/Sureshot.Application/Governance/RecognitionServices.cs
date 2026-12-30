@@ -74,7 +74,17 @@ public class RewardService(IAppDbContext db, ICurrentUser current, IClock clock,
         if (req.Approve && r.Value is > 0)
             db.RewardLedger.Add(new RewardLedgerEntry { AgentId = r.AgentId, RewardId = r.Id, Type = LedgerEntryType.Charge, Amount = r.Value.Value,
                 Reference = r.Title, EffectiveFrom = await SettlementDateAsync(ct), PostedBy = me, PostedAt = clock.UtcNow });
-        if (req.Approve) notifications.Notify(r.AgentId, "reward", "You have been recognised", r.Title, "/more/achievements");
+        if (req.Approve) notifications.Notify(r.AgentId, "reward", "You have been recognised", r.Title, "/more/rewards");
+        // A shop request that is refused gives the points and the stock back, and tells the agent why.
+        if (!req.Approve && r.SourceKey?.StartsWith("shop:") == true)
+        {
+            var spent = await db.PointEntries.AsNoTracking().FirstOrDefaultAsync(p => p.UserId == r.AgentId && p.SourceKey == "spend:" + r.Id, ct);
+            if (spent is not null)
+                db.PointEntries.Add(new PointEntry { UserId = r.AgentId, Kind = PointKind.Refund, Points = -spent.Points, Reason = r.Title, SourceKey = "refund:" + r.Id, ByUserId = me, At = clock.UtcNow });
+            var item = Guid.TryParse(r.SourceKey["shop:".Length..], out var sid) ? await db.ShopItems.FirstOrDefaultAsync(i => i.Id == sid, ct) : null;
+            if (item?.Stock is not null) item.Stock++;
+            notifications.Notify(r.AgentId, "reward", $"{r.Title}: not approved", $"{req.Note!.Trim()} Your points are back in your balance.", "/more/rewards");
+        }
         audit.Record(req.Approve ? "reward.approved" : "reward.rejected", "reward", r.Id, req.Note);
         await db.SaveChangesAsync(ct);
         return ToDto(r, agent.FullName);
@@ -88,6 +98,7 @@ public class RewardService(IAppDbContext db, ICurrentUser current, IClock clock,
         if (r.Status != RewardStatus.Approved) throw AppException.Conflict("reward.not_approved", "Only approved rewards can be fulfilled.");
         if (string.IsNullOrWhiteSpace(req.Note)) throw AppException.Validation("reward.note", "Record how it was given (e.g. presented at the event on 8 Jan).");
         r.Status = RewardStatus.Fulfilled; r.FulfilledAt = clock.UtcNow; r.FulfilmentNote = req.Note.Trim();
+        notifications.Notify(r.AgentId, "reward", $"{r.Title}: given", r.FulfilmentNote, "/more/rewards");
         audit.Record("reward.fulfilled", "reward", r.Id, req.Note);
         await db.SaveChangesAsync(ct);
         return ToDto(r, agent.FullName);
