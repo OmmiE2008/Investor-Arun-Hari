@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../app_state.dart';
 import '../feedback.dart';
@@ -12,7 +13,6 @@ import 'mentor.dart';
 import 'more.dart';
 import 'notifications.dart';
 import 'programme.dart';
-import 'rewards.dart';
 
 /// Bottom navigation: Home (with today's report), My plan, Learn, Mentor, More.
 class Shell extends StatefulWidget {
@@ -98,32 +98,26 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       (s.t('tab.mentor'), Icons.forum_outlined, const MentorScreen()),
       (s.t('tab.more'), Icons.grid_view_outlined, const MoreScreen()),
     ];
+    final home = index == 0;
     return Scaffold(
-      backgroundColor: bandTint(s.band),
       appBar: AppBar(
-        backgroundColor: bandTint(s.band),
-        scrolledUnderElevation: 0,
-        toolbarHeight: 52,
-        centerTitle: false,
-        title: index == 0
+        backgroundColor: home ? bandDeep(s.band) : pearl,
+        foregroundColor: ink,
+        systemOverlayStyle: SystemUiOverlayStyle.dark,
+        toolbarHeight: 56,
+        title: home
             ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(s.t('home.hello', {'name': name}), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, height: 1.2)),
-                if (day != null) Text(s.t('home.day_of', {'day': day, 'total': 365}), style: TextStyle(fontSize: 13, color: Colors.grey.shade700, height: 1.2)),
+                Text(s.t('home.hello', {'name': name}), style: const TextStyle(fontFamily: display, fontSize: 19, fontWeight: FontWeight.w700, height: 1.2, color: ink)),
+                if (day != null) Text(s.t('home.day_of', {'day': day, 'total': 365}), style: const TextStyle(fontSize: 13, color: quiet, height: 1.3)),
               ])
-            : Text(pages[index].$1, style: const TextStyle(fontWeight: FontWeight.w800)),
+            : Text(pages[index].$1, style: const TextStyle(fontFamily: display, fontSize: 24, fontWeight: FontWeight.w700, color: ink)),
         actions: [
-          if (s.points != null) TextButton.icon(
-            icon: const Icon(Icons.auto_awesome_outlined, size: 18, color: Color(0xFFA15C00)),
-            label: Text('${s.points!['balance']}', semanticsLabel: s.t('pts.short', {'n': s.points!['balance']}), style: const TextStyle(fontWeight: FontWeight.w800)),
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RewardsScreen())),
-          ),
           if (s.on('notifications'))
-            IconButton(tooltip: s.t('more.notifications'), icon: Badge.count(count: unread, isLabelVisible: unread > 0, child: const Icon(Icons.notifications_none)), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsScreen())).then((_) => look())),
+            IconButton(tooltip: unread > 0 ? '${s.t('more.notifications')} ($unread)' : s.t('more.notifications'), icon: Badge(isLabelVisible: unread > 0, smallSize: 9, backgroundColor: ringColor(s.band), child: const Icon(Icons.notifications_none)), onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsScreen())).then((_) => look())),
         ],
       ),
       body: SafeArea(child: pages[index].$3),
       bottomNavigationBar: NavigationBar(
-        height: 64,
         selectedIndex: index,
         onDestinationSelected: (i) { Cues.play(Cue.tap); s.openTab(i); },
         destinations: [for (final p in pages) NavigationDestination(icon: Icon(p.$2), label: p.$1)],

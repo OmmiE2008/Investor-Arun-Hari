@@ -16,7 +16,6 @@ type Summary = { agents: number; activeToday: number; reportedToday: number; rep
 type Row = { agentId: string; agentName: string; cohort?: string; score?: number; streak: number; missed: number; lastReport?: string; reportedToday: boolean };
 
 const tint = (n: number): Tint => (n >= 80 ? "green" : n >= 50 ? "amber" : "red");
-const share = (n: number, of: number) => (of > 0 ? Math.round((100 * n) / of) : 0);
 const SHOWN = 6;
 
 /** Start of the admin day: what needs a decision, how the programme is doing, and who needs a reminder. */
@@ -76,7 +75,7 @@ export default function AdminDashboard() {
       </div>
 
       {s && (
-        <div className="health">
+        <div>
           <section className="card">
             <strong>How {s.agents === 1 ? "1 agent is" : `${s.agents} agents are`} doing</strong>
             {s.bands && total > 0 && (
@@ -85,12 +84,7 @@ export default function AdminDashboard() {
                 <div className="bandkey"><span className="green">On track</span><span className="amber">Average</span><span className="red">Needs attention</span></div>
               </>
             )}
-            <div className="figures" style={{ marginTop: 16 }}><div><b>{inr(s.verifiedPremium)}</b><span>verified premium</span></div><div><b>{s.verifiedPolicies}</b><span>verified policies</span></div></div>
-          </section>
-          <section className="card dials">
-            {([["Reported today", share(s.reportedToday, s.agents), `${s.reportedToday} of ${s.agents}`], ["Discipline", Math.round(s.avgDiscipline), "average"], ["Assessment", share(s.assessmentsDone, s.agents), `${s.assessmentsDone} done`], ["Goals set", share(s.goalsLocked, s.agents), `${s.goalsLocked} locked`]] as [string, number, string][]).map(([l, n, sub]) => (
-              <div key={l}><Dial percent={n} text={l === "Discipline" ? `${n}` : `${n}%`} tint={tint(n)} size={78} /><span>{l}<small>{sub}</small></span></div>
-            ))}
+            <div className="figures" style={{ marginTop: 16 }}><div><b>{inr(s.verifiedPremium)}</b><span>verified premium</span></div><div><b>{s.verifiedPolicies}</b><span>verified policies</span></div><div><b>{s.reportedToday} of {s.agents}</b><span>reported today</span></div></div>
           </section>
         </div>
       )}

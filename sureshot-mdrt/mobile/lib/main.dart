@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'api.dart';
 import 'app_state.dart';
 import 'feedback.dart';
+import 'graphics.dart';
 import 'screens/login.dart';
 import 'screens/onboarding.dart';
 import 'screens/shell.dart';
@@ -35,16 +36,14 @@ class SureshotApp extends StatelessWidget {
       child: ListenableBuilder(
         listenable: state,
         builder: (context, _) {
-          final seed = bandColor(state.band);
           return MaterialApp(
             title: 'SURESHOT MDRT',
             debugShowCheckedModeBanner: false,
             scaffoldMessengerKey: messenger,
-            theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: seed, primary: seed), useMaterial3: true,
-              cardTheme: CardThemeData(color: Colors.white, elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: Color(0xFFDCDCD8))))),
+            theme: appTheme(state.band),
             builder: (context, child) => Directionality(
               textDirection: (state.strings?.isRtl ?? false) ? TextDirection.rtl : TextDirection.ltr,
-              child: child!,
+              child: FitToScreen(child: child!),
             ),
             home: state.starting
                 ? const Scaffold(body: Center(child: CircularProgressIndicator()))

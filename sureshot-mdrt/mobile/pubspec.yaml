@@ -25,3 +25,20 @@ flutter:
   assets:
     - assets/i18n/en.json
     - assets/sounds/
+  # Red Hat Display and Red Hat Text, SIL Open Font License (assets/fonts/LICENSE-OFL.txt).
+  fonts:
+    - family: RedHatDisplay
+      fonts:
+        - asset: assets/fonts/RedHatDisplay-500.ttf
+          weight: 500
+        - asset: assets/fonts/RedHatDisplay-700.ttf
+          weight: 700
+    - family: RedHatText
+      fonts:
+        - asset: assets/fonts/RedHatText-400.ttf
+        - asset: assets/fonts/RedHatText-500.ttf
+          weight: 500
+        - asset: assets/fonts/RedHatText-600.ttf
+          weight: 600
+        - asset: assets/fonts/RedHatText-700.ttf
+          weight: 700

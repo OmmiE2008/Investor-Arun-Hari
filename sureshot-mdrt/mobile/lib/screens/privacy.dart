@@ -34,7 +34,7 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
           Text(s.t('privacy.intro')),
           const SizedBox(height: 8),
           Wrap(spacing: 8, children: [for (final k in kinds) ChoiceChip(label: Text(s.t(k.$2)), selected: kind == k.$1, onSelected: (_) => setState(() => kind = k.$1))]),
-          if (kind == 1) Padding(padding: const EdgeInsets.only(top: 8), child: Text(s.t('privacy.deletion_warning'), style: const TextStyle(color: Colors.red))),
+          if (kind == 1) Padding(padding: const EdgeInsets.only(top: 8), child: Text(s.t('privacy.deletion_warning'), style: const TextStyle(color: Color(0xFF9C4552)))),
           if (kind != null) ...[
             TextField(controller: details, maxLines: 3, decoration: InputDecoration(labelText: s.t('privacy.details'))),
             const SizedBox(height: 8),

@@ -86,7 +86,7 @@ export default function CalendarPage() {
       )}
       <div className="legend">
         <span className="chip green">{t("cal.reported")}</span><span className="chip amber">{t("cal.late")}</span><span className="chip red">{t("cal.missed")}</span>
-        <span className="chip" style={{ background: "#e8eefc", color: "#2f4fb0" }}>{t("cal.leave")} / {t("cal.holiday")}</span>
+        <span className="chip" style={{ background: "#e9eef3", color: "#466482" }}>{t("cal.leave")} / {t("cal.holiday")}</span>
       </div>
       {view !== "year" && <EventList events={events} />}
     </div>

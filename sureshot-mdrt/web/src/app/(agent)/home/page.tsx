@@ -35,8 +35,8 @@ export default function HomePage() {
   if (!data) return <Skeleton h={150} n={3} />;
 
   const time = data.deadline ? new Date(data.deadline).toLocaleTimeString(locale === "en" ? "en-IN" : `${locale}-IN`, { hour: "numeric", minute: "2-digit" }) : "";
-  // The report card and today's session are already on this screen, so the banner only appears for something else that is waiting.
-  const setup = data.primary && !["report", "webinar"].includes(data.primary.key) ? data.primary : null;
+  // Only what must be done before the programme works sits above the report. Everything else has its own tab.
+  const setup = data.primary && ["assessment", "goals"].includes(data.primary.key) ? data.primary : null;
   return (
     <div className="home">
       {data.programmeDay ? <ScoreCard data={data} /> : (
@@ -44,7 +44,7 @@ export default function HomePage() {
       )}
       {setup && (
         <Link className="cta slim" href={setup.link}>
-          <div className="grow"><div className="t">{t(`next.${setup.key}`)}</div>{["assessment", "goals", "learn"].includes(setup.key) && <div className="s">{t(`next.${setup.key}_sub`)}</div>}</div>
+          <div className="grow"><div className="t">{t(`next.${setup.key}`)}</div><div className="s">{t(`next.${setup.key}_sub`)}</div></div>
           <Icon name="arrow" />
         </Link>
       )}

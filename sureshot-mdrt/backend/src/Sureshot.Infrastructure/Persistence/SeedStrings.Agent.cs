@@ -806,6 +806,7 @@ public static partial class SeedStringsAgent
         ["pts.kind.Spent"] = ("Spent", "खर्च"),
         ["pts.kind.Refund"] = ("Returned", "वापस"),
         ["dev.title"] = ("Alerts, sound and vibration", "अलर्ट, आवाज़ और वाइब्रेशन"),
+        ["dev.fit"] = ("Fit to screen", "स्क्रीन के अनुसार आकार"),
         ["dev.push"] = ("Alerts on this phone", "इस फ़ोन पर अलर्ट"),
         ["dev.push_help"] = ("Get reminders even when the app is closed.", "ऐप बंद होने पर भी याद दिलाया जाएगा।"),
         ["dev.push_on"] = ("Alerts are on for this phone", "इस फ़ोन पर अलर्ट चालू हैं"),
@@ -817,5 +818,8 @@ public static partial class SeedStringsAgent
         ["dev.vibration"] = ("Vibration", "वाइब्रेशन"),
         ["dev.no_vibration"] = ("This browser has no vibration.", "इस ब्राउज़र में वाइब्रेशन नहीं है।"),
         ["notif.open"] = ("Open", "खोलें"),
+        ["report.of"] = ("of {n}", "{n} में से"),
+        ["perf.parts"] = ("What makes your score", "आपका स्कोर कैसे बनता है"),
+        ["report.type"] = ("Type a number for {name}", "{name} की संख्या लिखें"),
     };
 }

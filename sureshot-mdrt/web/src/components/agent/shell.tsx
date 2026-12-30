@@ -6,6 +6,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { api, ApiError, Me } from "@/lib/api";
 import { errorText, TryAgain } from "@/components/ui";
 import { cue, Cue, vibrate } from "@/lib/feedback";
+import { applyFit } from "@/lib/fit";
 import { useI18n } from "@/lib/i18n";
 import { retryFailed, useStuck, useTrouble } from "@/lib/load";
 import { flushReports, REPORT_SENT } from "@/lib/outbox";
@@ -139,6 +140,12 @@ export function AgentShell({ me, children }: { me: Me; children: React.ReactNode
   }, [me.id, t, toast]);
 
   useEffect(() => { renewPush().catch(() => undefined); }, []);
+  useEffect(() => {
+    const fit = () => applyFit();
+    fit();
+    window.addEventListener("resize", fit);
+    return () => { window.removeEventListener("resize", fit); document.documentElement.style.removeProperty("zoom"); };
+  }, []);
 
   // A tap whose request fails always says so, even on a small button that has no message of its own.
   useEffect(() => {

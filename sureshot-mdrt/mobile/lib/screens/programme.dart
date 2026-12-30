@@ -207,27 +207,27 @@ class DisciplineScreen extends StatelessWidget {
           // The same task is often missed on several days, so say it once with the count, worst first.
           final worst = missed.entries.toList()..sort((a, b) => b.value.length.compareTo(a.value.length));
           Widget dial(String key, num? v) => Expanded(child: Column(children: [
-                RingChart(label: s.t(key), center: v == null ? '–' : '$v', size: 68, stroke: 7, fontSize: 16, textColor: Colors.black87, track: const Color(0xFFE9E6E4),
-                    rings: [(percent: (v ?? 0).toDouble(), color: (v ?? 0) >= 80 ? const Color(0xFF1D7A3A) : (v ?? 0) >= 50 ? const Color(0xFFD98200) : const Color(0xFFC8102E))]),
+                RingChart(label: s.t(key), center: v == null ? '–' : '$v', size: 68, stroke: 7, fontSize: 16, textColor: Colors.black87, track: const Color(0xFFECECE8),
+                    rings: [(percent: (v ?? 0).toDouble(), color: (v ?? 0) >= 80 ? const Color(0xFF2F7258) : (v ?? 0) >= 50 ? const Color(0xFFC9964B) : const Color(0xFF9C4552))]),
                 const SizedBox(height: 6),
                 Text(s.t(key), textAlign: TextAlign.center, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
               ]));
           Widget count(String key, Object? n, Color c) => Text(s.t(key, {'n': n}), style: TextStyle(fontWeight: FontWeight.w700, color: c));
           Widget part(Object? n, Color c) => Expanded(flex: ((n as num?) ?? 0).toInt(), child: Container(height: 14, color: c));
-          const ok = Color(0xFF1D7A3A), late = Color(0xFFD98200), bad = Color(0xFFC8102E);
+          const ok = Color(0xFF2F7258), late = Color(0xFFC9964B), bad = Color(0xFF9C4552);
           return ListView(padding: const EdgeInsets.all(12), children: [
             Card(child: Padding(padding: const EdgeInsets.all(12), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               dial('disc.today', d['today'] as num?), dial('disc.week', d['week'] as num?), dial('disc.month', d['month'] as num?), dial('disc.overall', d['score'] as num?),
             ]))),
             Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(children: [const Icon(Icons.local_fire_department_outlined, size: 20), const SizedBox(width: 6), Text(s.t('disc.streak', {'n': d['streak']}), style: const TextStyle(fontWeight: FontWeight.w800))]),
+              Row(children: [const Icon(Icons.local_fire_department_outlined, size: 20), const SizedBox(width: 6), Text(s.t('disc.streak', {'n': d['streak']}), style: const TextStyle(fontWeight: FontWeight.w700))]),
               const SizedBox(height: 10),
               ClipRRect(borderRadius: BorderRadius.circular(7), child: Row(children: [for (final (n, c) in [(d['onTime'], ok), (d['late'], late), (d['missed'], bad)]) if (((n as num?) ?? 0) > 0) part(n, c)])),
               const SizedBox(height: 6),
-              Wrap(alignment: WrapAlignment.spaceBetween, spacing: 12, children: [count('disc.on_time', d['onTime'], ok), count('disc.late', d['late'], const Color(0xFFA15C00)), count('disc.missed', d['missed'], bad)]),
+              Wrap(alignment: WrapAlignment.spaceBetween, spacing: 12, children: [count('disc.on_time', d['onTime'], ok), count('disc.late', d['late'], const Color(0xFF85591D)), count('disc.missed', d['missed'], bad)]),
             ]))),
             Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text(s.t('disc.missed_tasks'), style: const TextStyle(fontWeight: FontWeight.w800)),
+              Text(s.t('disc.missed_tasks'), style: const TextStyle(fontWeight: FontWeight.w700)),
               if (worst.isEmpty) Text(s.t('disc.no_missed')),
               for (final e in worst.take(7)) Padding(padding: const EdgeInsets.only(top: 8), child: Row(children: [Expanded(child: Text(e.key)), Text(e.value.length == 1 ? shortDate(e.value.first['date'] as String) : s.t('disc.times', {'n': e.value.length}), style: const TextStyle(fontWeight: FontWeight.bold))])),
             ]))),
@@ -525,7 +525,7 @@ class _GoalFormState extends State<_GoalForm> {
         );
     return ListView(padding: const EdgeInsets.all(12), children: [
       Card(margin: EdgeInsets.zero, child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        number(targetText, s.t('planner.target'), (v) { target = v; replan(s); }, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+        number(targetText, s.t('planner.target'), (v) { target = v; replan(s); }, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
         const SizedBox(height: 8),
         Wrap(spacing: 8, children: [
           for (final v in [600000, 1200000, 2500000, 5000000])
@@ -538,7 +538,7 @@ class _GoalFormState extends State<_GoalForm> {
       ]))),
       const SizedBox(height: 8),
       Card(margin: EdgeInsets.zero, child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(s.t('planner.result'), style: const TextStyle(fontWeight: FontWeight.w800)),
+        Text(s.t('planner.result'), style: const TextStyle(fontWeight: FontWeight.w700)),
         goalFunnel(s, values),
         ExpansionTile(tilePadding: EdgeInsets.zero, shape: const Border(), title: Text(s.t('planner.adjust')), children: [
           for (final m in (widget.goals['metrics'] as List).cast<Map>())
@@ -578,7 +578,7 @@ class _LockedGoals extends StatelessWidget {
     final pending = goals['pendingReset'] as Map?;
     return ListView(padding: const EdgeInsets.all(12), children: [
       Card(margin: EdgeInsets.zero, child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(rupees((cur['values'] as Map)['annual_fyp'] as num? ?? 0), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, height: 1.2)),
+        Text(rupees((cur['values'] as Map)['annual_fyp'] as num? ?? 0), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700, height: 1.2)),
         Text(s.t('goals.year_target')),
         const SizedBox(height: 8),
         goalFunnel(s, cur['values'] as Map),

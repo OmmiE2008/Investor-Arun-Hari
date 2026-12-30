@@ -77,11 +77,11 @@ class _PracticeScreenState extends State<PracticeScreen> {
               margin: const EdgeInsets.symmetric(vertical: 4),
               padding: const EdgeInsets.all(10),
               constraints: const BoxConstraints(maxWidth: 320),
-              decoration: BoxDecoration(color: m['speaker'] == 'agent' ? Colors.blue.shade50 : Colors.grey.shade200, borderRadius: BorderRadius.circular(12)),
+              decoration: BoxDecoration(color: m['speaker'] == 'agent' ? const Color(0xFFECECE8) : Colors.grey.shade200, borderRadius: BorderRadius.circular(12)),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(m['speaker'] == 'agent' ? s.t('practice.you') : s.t('practice.customer'), style: Theme.of(context).textTheme.bodySmall),
                 Text(m['text'] as String),
-                for (final f in ((m['flags'] as List?) ?? const [])) Text('⚠ $f', style: const TextStyle(color: Colors.red, fontSize: 12)),
+                for (final f in ((m['flags'] as List?) ?? const [])) Text('⚠ $f', style: const TextStyle(color: Color(0xFF9C4552), fontSize: 12)),
               ]),
             ),
           ),
@@ -109,7 +109,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
         Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Row(children: [
           SizedBox(width: 140, child: Text(s.t('skill.$k'))),
           Expanded(child: LinearProgressIndicator(value: ((scores[k] as num?) ?? 0) / 10, minHeight: 8,
-              color: ((scores[k] as num?) ?? 0) >= 7 ? Colors.green : ((scores[k] as num?) ?? 0) >= 4 ? Colors.orange : Colors.red)),
+              color: ((scores[k] as num?) ?? 0) >= 7 ? const Color(0xFF5B9E82) : ((scores[k] as num?) ?? 0) >= 4 ? const Color(0xFFC9964B) : const Color(0xFF9C4552))),
           SizedBox(width: 28, child: Text('${scores[k] ?? 0}', textAlign: TextAlign.end)),
         ])),
       for (final (key, title) in [('ethicsFlags', 'practice.ethics'), ('strengths', 'practice.strengths'), ('improvements', 'practice.improve')])

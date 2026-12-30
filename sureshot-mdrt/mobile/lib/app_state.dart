@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'api.dart';
 import 'feedback.dart';
+import 'graphics.dart' show FitToScreen;
 import 'i18n.dart';
 
 /// Signed-in person, their language and switched-on modules. Screens read it through [AppScope].
@@ -112,6 +113,7 @@ class AppState extends ChangeNotifier {
     _again?.cancel();
     try {
       await Cues.load(prefs);
+      FitToScreen.on.value = await prefs.read('fit') != 'off';
       api.locale = await prefs.read('locale') ?? api.locale;
     } catch (_) {}
     strings = await Strings.load(api, api.locale, prefs);
@@ -177,7 +179,7 @@ class AppScope extends InheritedNotifier<AppState> {
 }
 
 /// Green when on track, orange when average, red when the agent needs attention (the programme's colour theme).
-Color bandColor(String band) => switch (band) { 'amber' => const Color(0xFFAD5C00), 'red' => const Color(0xFFC8102E), _ => const Color(0xFF1D7A3A) };
+Color bandColor(String band) => switch (band) { 'amber' => const Color(0xFF85591D), 'red' => const Color(0xFF9C4552), _ => const Color(0xFF2F7258) };
 
 /// Shows an API or network error as a short message.
 String errorText(Object e, AppState s) => e is! ApiException ? s.t('common.error_generic') : e.status == 0 ? s.t('err.network') : e.status >= 500 ? s.t('err.server') : e.message;

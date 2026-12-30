@@ -46,11 +46,11 @@ class _CommunityScreenState extends State<CommunityScreen> {
                   child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [
                       Expanded(child: Text('${p['authorName']}${p['city'] != null ? ' · ${p['city']}' : ''}', style: const TextStyle(fontWeight: FontWeight.bold))),
-                      if (p['isFeatured'] == true) const Icon(Icons.star, size: 16, color: Colors.amber),
+                      if (p['isFeatured'] == true) const Icon(Icons.star, size: 16, color: Color(0xFFC39A4F)),
                       Chip(label: Text(s.t('kind.${p['kind']}')), visualDensity: VisualDensity.compact),
                     ]),
                     Text(p['body'] as String, maxLines: 6, overflow: TextOverflow.ellipsis),
-                    if (p['status'] != 'Approved') Text(s.t('status.${p['status']}'), style: const TextStyle(color: Colors.orange)),
+                    if (p['status'] != 'Approved') Text(s.t('status.${p['status']}'), style: const TextStyle(color: Color(0xFFC9964B))),
                     Text('${p['cheers']} ${s.t('comm.reactions')} · ${p['comments']} ${s.t('comm.comments')}', style: Theme.of(context).textTheme.bodySmall),
                   ])),
                 )),
@@ -298,7 +298,7 @@ class AchievementsScreen extends StatelessWidget {
           return ListView(padding: const EdgeInsets.all(12), children: [
             for (final a in badges)
               Card(child: ListTile(
-                leading: Icon(a['earnedAt'] != null ? Icons.emoji_events : Icons.emoji_events_outlined, color: a['earnedAt'] != null ? Colors.amber : null),
+                leading: Icon(a['earnedAt'] != null ? Icons.emoji_events : Icons.emoji_events_outlined, color: a['earnedAt'] != null ? const Color(0xFFC39A4F) : null),
                 title: Text(a['name'] as String),
                 subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(a['description'] as String),

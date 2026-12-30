@@ -74,7 +74,7 @@ export default function AcademyPage() {
               <Feedback courseId={course.id} />
             </>
           )}
-          {!course && !cf && <p className="muted">Pick a course, or add a new one.</p>}
+          {!course && !cf && <p className="muted m-hide">Pick a course, or add a new one.</p>}
         </div>
       </div>
     </>

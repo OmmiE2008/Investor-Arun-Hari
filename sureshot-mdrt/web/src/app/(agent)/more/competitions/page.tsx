@@ -59,14 +59,14 @@ function BoardView({ comp }: { comp: Comp }) {
         {(snaps.data ?? []).map((sn) => <button key={sn.id} className={`small ${view === sn.id ? "" : "secondary"}`} onClick={() => setView(sn.id)}>{sn.isFinal ? "🏁 " : "📌 "}{sn.label}</button>)}
       </div>
       {view === "groups" && (
-        <div className="list">{(data.groups ?? []).map((g) => <div key={g.rank + g.name} style={g.mine ? { background: "#fdf1f3" } : undefined}><strong style={{ width: 28 }}>{g.rank}</strong><div className="grow">{g.name}<div className="sub">{t("groups.members", { n: g.members })}</div></div><strong>{fmt(g.value)}</strong></div>)}</div>
+        <div className="list">{(data.groups ?? []).map((g) => <div key={g.rank + g.name} style={g.mine ? { background: "#f1f1ee" } : undefined}><strong style={{ width: 28 }}>{g.rank}</strong><div className="grow">{g.name}<div className="sub">{t("groups.members", { n: g.members })}</div></div><strong>{fmt(g.value)}</strong></div>)}</div>
       )}
       {view !== "live" && view !== "groups" && (() => { const sn = (snaps.data ?? []).find((x) => x.id === view); return sn ? (
-        <div className="list"><div className="muted" style={{ fontSize: "0.8rem" }}>{t("comp.snapshot_of", { date: fmtDate(sn.publishedAt, locale) })}</div>{sn.rows.slice(0, 20).map((r, i) => <div key={i} style={r.me ? { background: "#fdf1f3" } : undefined}><strong style={{ width: 28 }}>{r.rank}</strong><div className="grow">{r.name}</div><strong>{fmt(r.value)}</strong></div>)}</div>
+        <div className="list"><div className="muted" style={{ fontSize: "0.8rem" }}>{t("comp.snapshot_of", { date: fmtDate(sn.publishedAt, locale) })}</div>{sn.rows.slice(0, 20).map((r, i) => <div key={i} style={r.me ? { background: "#f1f1ee" } : undefined}><strong style={{ width: 28 }}>{r.rank}</strong><div className="grow">{r.name}</div><strong>{fmt(r.value)}</strong></div>)}</div>
       ) : null; })()}
       {view === "live" && <div className="list">
         {data.top.map((r, i) => (
-          <div key={i} style={r.me ? { background: "#fdf1f3" } : undefined}>
+          <div key={i} style={r.me ? { background: "#f1f1ee" } : undefined}>
             <strong style={{ width: 28 }}>{r.rank <= 3 ? ["🥇", "🥈", "🥉"][r.rank - 1] : r.rank}</strong>
             <div className="grow">{r.name}<div className="sub">{r.city}{r.disqualified ? ` · ${t("comp.disqualified")}` : ""}</div></div><strong>{fmt(r.value)}</strong>
           </div>

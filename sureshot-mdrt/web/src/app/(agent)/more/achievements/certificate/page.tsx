@@ -26,7 +26,7 @@ function Certificate() {
     <div className="stack">
       <style>{`@media print { .topbar, .tabbar, .no-print { display: none !important; } .app { padding: 0 !important; } }`}</style>
       <button className="no-print" onClick={() => window.print()}>⬇ {t("ach.download_pdf")}</button>
-      <section className="card stack" style={{ textAlign: "center", border: "3px double #c8102e", padding: 28, gap: 10 }}>
+      <section className="card stack" style={{ textAlign: "center", border: "3px double #a8404d", padding: 28, gap: 10 }}>
         <div className="brand" style={{ fontSize: "1.3rem" }}>SURESHOT <span>MDRT</span></div>
         <div className="eyebrow">{ach ? t("ach.cert_achievement") : t("ach.cert_course")}</div>
         <div style={{ fontSize: "0.95rem" }}>{t("ach.cert_presented")}</div>

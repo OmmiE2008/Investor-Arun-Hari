@@ -11,6 +11,7 @@ import 'package:http/testing.dart';
 import 'package:sureshot_mdrt/api.dart';
 import 'package:sureshot_mdrt/app_state.dart';
 import 'package:sureshot_mdrt/feedback.dart';
+import 'package:sureshot_mdrt/graphics.dart';
 import 'package:sureshot_mdrt/i18n.dart';
 import 'package:sureshot_mdrt/main.dart';
 import 'package:sureshot_mdrt/screens/business.dart';
@@ -72,14 +73,12 @@ void main() {
     await tester.tap(find.byKey(const Key('plus_calls')));
     await tester.pump();
     expect(find.text('3'), findsOneWidget);
-    expect(find.text('/10'), findsOneWidget);
-    // Plus five and minus act on the tile touched last.
-    await tester.tap(find.byKey(const Key('plus_meetings')));
+    // Plus and minus act on their own row, and a number can be typed.
+    await tester.enterText(find.byKey(const Key('num_meetings')), '6');
     await tester.pump();
-    await tester.tap(find.byKey(const Key('plus5')));
+    await tester.tap(find.byKey(const Key('minus_meetings')));
     await tester.pump();
-    await tester.tap(find.byKey(const Key('minus')));
-    await tester.pump();
+    expect(find.byKey(const Key('premium')), findsNothing);
     expect(state.reportDraft?.values['meetings'], 5);
     await tester.tap(find.text('report.save'));
     await tester.pumpAndSettle();
@@ -166,7 +165,7 @@ void main() {
       return req.url.path == '/v1/today' ? json({'progress': {'targetSet': false, 'verified': 26000, 'pending': 0, 'goalPremium': 600000, 'goalPercent': 4}}) : json(policies);
     }));
     final state = AppState(api)..strings = Strings('en', const {}, en);
-    await tester.pumpWidget(RepaintBoundary(key: const Key('shot'), child: AppScope(state: state, child: const MaterialApp(home: BusinessScreen()))));
+    await tester.pumpWidget(RepaintBoundary(key: const Key('shot'), child: AppScope(state: state, child: MaterialApp(theme: appTheme('green'), home: const BusinessScreen()))));
     await tester.pumpAndSettle();
     expect(find.text('4%'), findsOneWidget);
     await tester.tap(find.text('Add a policy'));
@@ -256,7 +255,7 @@ void main() {
           _ => json({'unread': 1, 'items': [{'id': 'n1', 'kind': 'points', 'title': 'You reached Silver level', 'body': 'Keep going', 'link': '/more/rewards', 'createdAt': '2026-12-25T10:00:00Z', 'read': false}]}),
         }));
     final state = AppState(api)..strings = Strings('en', const {}, en)..me = {'id': 'u1', 'enabledFeatures': ['points']};
-    await tester.pumpWidget(RepaintBoundary(key: const Key('shot'), child: AppScope(state: state, child: const MaterialApp(home: NotificationsScreen()))));
+    await tester.pumpWidget(RepaintBoundary(key: const Key('shot'), child: AppScope(state: state, child: MaterialApp(theme: appTheme('green'), home: const NotificationsScreen()))));
     await tester.pumpAndSettle();
     await tester.tap(find.text('You reached Silver level'));
     await tester.pumpAndSettle();
@@ -308,7 +307,8 @@ void main() {
     expect(find.text('Hi Priya'), findsOneWidget);
     double hidden() => tester.state<ScrollableState>(find.byType(Scrollable).first).position.maxScrollExtent;
     await _shot(tester, 'home0');
-    expect(hidden(), 0, reason: 'Home must not need a scroll');
+    expect(tester.getBottomLeft(find.text('Send report')).dy, lessThan(760 - 64), reason: 'Sending the report must not need a scroll');
+    expect(find.byKey(const Key('minus_calls')), findsNothing);
     await tester.tap(find.byKey(const Key('plus_calls')));
     await tester.pumpAndSettle();
     expect(find.text('Not sent yet'), findsOneWidget);
@@ -321,6 +321,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(hidden(), lessThan(120));
     await _shot(tester, 'more');
+    await tester.tap(find.text('Priya Sharma'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign out'), findsOneWidget);
+    // Fit to screen can be turned off, and the choice is kept.
+    expect(FitToScreen.on.value, isTrue);
+    await _shot(tester, 'account');
+    await tester.tap(find.byKey(const Key('fit')));
+    await tester.pumpAndSettle();
+    expect(await state.prefs.read('fit'), 'off');
+    await tester.tap(find.byKey(const Key('fit')));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     await tester.tap(find.text('My discipline'));
     await tester.pumpAndSettle();
     expect(find.text('4 times'), findsOneWidget);
@@ -348,10 +361,10 @@ Future<void> _realFonts() async {
   if (_fontsLoaded) return;
   _fontsLoaded = true;
   final dir = '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts';
-  for (final (family, files) in [('Roboto', ['Roboto-Regular.ttf', 'Roboto-Medium.ttf', 'Roboto-Bold.ttf', 'Roboto-Black.ttf']), ('MaterialIcons', ['MaterialIcons-Regular.otf'])]) {
+  for (final (family, files) in [('RedHatDisplay', ['Display-500', 'Display-700']), ('RedHatText', ['Text-400', 'Text-500', 'Text-600', 'Text-700']), ('Roboto', ['Roboto-Regular.ttf', 'Roboto-Medium.ttf', 'Roboto-Bold.ttf', 'Roboto-Black.ttf']), ('MaterialIcons', ['MaterialIcons-Regular.otf'])]) {
     final loader = FontLoader(family);
     for (final f in files) {
-      loader.addFont(File('$dir/$f').readAsBytes().then((b) => ByteData.sublistView(b)));
+      loader.addFont(File(family.startsWith('RedHat') ? 'assets/fonts/RedHat$f.ttf' : '$dir/$f').readAsBytes().then((b) => ByteData.sublistView(b)));
     }
     await loader.load();
   }

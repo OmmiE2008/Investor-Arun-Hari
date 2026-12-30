@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: "Sureshot", statusBarStyle: "default" },
 };
 
-export const viewport: Viewport = { themeColor: "#f5f5f7", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#f6f6f4", width: "device-width", initialScale: 1 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

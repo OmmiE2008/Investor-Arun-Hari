@@ -4,19 +4,21 @@ import { useEffect, useState } from "react";
 import { useAgent } from "@/components/agent/shell";
 import { Icon } from "@/components/icons";
 import { canVibrate, isOn, setOn, sound, vibrate } from "@/lib/feedback";
+import { fitOn, setFit } from "@/lib/fit";
 import { useI18n } from "@/lib/i18n";
 import { disablePush, enablePush, PushState, pushState } from "@/lib/push";
 
-/** Three switches for this phone: alerts when the app is closed, sound, and vibration. */
+/** Switches for this phone: fit to screen, alerts when the app is closed, sound, and vibration. */
 export function AlertsCard() {
   const { t } = useI18n();
   const { toast } = useAgent();
   const [push, setPush] = useState<PushState | null>(null);
   const [snd, setSnd] = useState(true);
   const [vib, setVib] = useState(true);
+  const [fit, setFitted] = useState(true);
   const [can, setCan] = useState(true);
   const [busy, setBusy] = useState(false);
-  useEffect(() => { setSnd(isOn("sound")); setVib(isOn("vibration")); setCan(canVibrate()); pushState().then(setPush).catch(() => setPush("unsupported")); }, []);
+  useEffect(() => { setSnd(isOn("sound")); setVib(isOn("vibration")); setCan(canVibrate()); setFitted(fitOn()); pushState().then(setPush).catch(() => setPush("unsupported")); }, []);
 
   async function flip() {
     setBusy(true);
@@ -33,6 +35,7 @@ export function AlertsCard() {
   );
   return (
     <section className="card switches" aria-label={t("dev.title")}>
+      {row("phone", t("dev.fit"), null, fit, false, () => { setFit(!fit); setFitted(!fit); })}
       {row("bell", t("dev.push"), help, push === "on", busy || !push || !["on", "off"].includes(push), flip)}
       {row("megaphone", t("dev.sound"), null, snd, false, () => { setOn("sound", !snd); setSnd(!snd); if (!snd) sound("success"); })}
       {row("phone", t("dev.vibration"), can ? null : t("dev.no_vibration"), vib && can, !can, () => { setOn("vibration", !vib); setVib(!vib); if (!vib) vibrate("success"); })}

@@ -38,6 +38,7 @@ export default function SettingsPage() {
   const [err, setErr] = useState<{ prof?: unknown; prefs?: unknown; pw?: unknown }>({});
   return (
     <div className="stack">
+      <div className="setlist">
       <AlertsCard />
       <details className="fold">
         <summary><Icon name="person" size={20} />{t("set.profile")}</summary>
@@ -99,8 +100,9 @@ export default function SettingsPage() {
       </details>
 
       <div className="list">
-        {([[true, "/more/devices", "more.devices"], [true, "/more/privacy", "set.privacy_consent"], [on("accountability"), "/more/notices", "more.notices"], [on("accountability"), "/more/accountability", "more.policies"], [true, "/mentor", "set.support"]] as [boolean, string, string][])
+        {([[true, "/more/devices", "more.devices"], [true, "/more/privacy", "set.privacy_consent"], [on("accountability"), "/more/notices", "more.notices"], [on("accountability"), "/more/accountability", "more.policies"]] as [boolean, string, string][])
           .filter(([show]) => show).map(([, href, label]) => <Link key={href} href={href} className="list-row"><span className="grow">{t(label)}</span><Icon name="arrow" size={18} /></Link>)}
+      </div>
       </div>
       <div className="row more-foot">
         <label className="lang"><Icon name="globe" size={20} />

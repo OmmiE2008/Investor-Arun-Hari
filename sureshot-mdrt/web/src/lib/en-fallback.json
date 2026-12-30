@@ -869,5 +869,6 @@
   "notif.open": "Open",
   "report.of": "of {n}",
   "perf.parts": "What makes your score",
-  "report.type": "Type a number for {name}"
+  "report.type": "Type a number for {name}",
+  "dev.fit": "Fit to screen"
 }

@@ -10,7 +10,7 @@ const _ruleIcons = {'report_on_time': Icons.check_circle_outline, 'targets_hit':
 const _ruleLinks = {'report_on_time': '/home', 'targets_hit': '/home', 'streak_week': '/more/discipline', 'lesson_done': '/learn', 'session_attended': '/more/webinars', 'policy_verified': '/plan?tab=business', 'badge_earned': '/more/achievements'};
 const _shopIcons = {'trophy': Icons.emoji_events_outlined, 'sparkle': Icons.auto_awesome_outlined, 'megaphone': Icons.campaign_outlined, 'chat': Icons.forum_outlined, 'book': Icons.menu_book_outlined, 'users': Icons.groups_outlined, 'video': Icons.videocam_outlined, 'rupee': Icons.currency_rupee};
 Color levelColor(String code) => switch (code) { 'bronze' => const Color(0xFFE2A875), 'silver' => const Color(0xFFD5DBE2), 'gold' => const Color(0xFFFFCF57), 'platinum' => const Color(0xFFC9F0EC), 'diamond' => const Color(0xFFCFE0FF), _ => const Color(0xFFE4E4E0) };
-const _green = Color(0xFF1D7A3A);
+const _green = Color(0xFF2F7258);
 
 /// Points, level, this week's league and the rewards they buy. One part shows at a time.
 class RewardsScreen extends StatefulWidget {
@@ -54,8 +54,7 @@ class _RewardsScreenState extends State<RewardsScreen> {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     return Scaffold(
-      backgroundColor: bandTint(s.band),
-      appBar: AppBar(title: Text(s.t('pts.title')), backgroundColor: bandTint(s.band)),
+      appBar: AppBar(title: Text(s.t('pts.title'))),
       body: Loader<Map<String, dynamic>>(
         load: () async => Map<String, dynamic>.from(await s.api.get('/v1/points') as Map),
         builder: (context, d, reload) {
@@ -63,7 +62,7 @@ class _RewardsScreenState extends State<RewardsScreen> {
           final balance = d['balance'] as num;
           Widget empty(String key) => Padding(padding: const EdgeInsets.all(24), child: Text(s.t(key), textAlign: TextAlign.center));
           Widget card(List<Widget> rows) => Card(margin: EdgeInsets.zero, child: Column(children: [for (final (i, r) in rows.indexed) ...[if (i > 0) const Divider(height: 1), r]]));
-          Widget icon(IconData i, Color c) => Container(width: 42, height: 42, decoration: BoxDecoration(color: c.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)), child: Icon(i, color: c));
+          Widget icon(IconData i) => Container(width: 42, height: 42, decoration: BoxDecoration(color: const Color(0xFFF1F1EE), borderRadius: BorderRadius.circular(14)), child: Icon(i, color: ink, size: 22));
 
           final shop = (d['shop'] as List).cast<Map>();
           final rules = (d['rules'] as List).cast<Map>().where((r) => r['isActive'] == true);
@@ -75,11 +74,11 @@ class _RewardsScreenState extends State<RewardsScreen> {
             0 => shop.isEmpty ? empty('pts.shop_empty') : card([
                 for (final i in shop)
                   ListTile(
-                    leading: icon(_shopIcons[i['icon']] ?? Icons.emoji_events_outlined, const Color(0xFF6A3FC9)),
+                    leading: icon(_shopIcons[i['icon']] ?? Icons.emoji_events_outlined),
                     title: Text(i['name'] as String, style: const TextStyle(fontWeight: FontWeight.w700)),
                     subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(i['description'] as String),
-                      if ((i['cost'] as num) > balance && i['stock'] != 0) Padding(padding: const EdgeInsets.only(top: 6), child: ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(minHeight: 5, color: const Color(0xFF6A3FC9), value: (balance / (i['cost'] as num)).clamp(0, 1).toDouble()))),
+                      if ((i['cost'] as num) > balance && i['stock'] != 0) Padding(padding: const EdgeInsets.only(top: 6), child: ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(minHeight: 4, color: const Color(0xFFC39A4F), value: (balance / (i['cost'] as num)).clamp(0, 1).toDouble()))),
                     ]),
                     trailing: i['stock'] == 0 ? Text(s.t('pts.sold_out'))
                         : (i['cost'] as num) > balance ? Text(s.t('pts.more_needed', {'n': (i['cost'] as num) - balance}))
@@ -104,7 +103,7 @@ class _RewardsScreenState extends State<RewardsScreen> {
               ]),
             2 => card([
                 for (final r in rules)
-                  ListTile(leading: icon(_ruleIcons[r['code']] ?? Icons.check_circle_outline, _green), title: Text(s.t('pts.rule.${r['code']}')),
+                  ListTile(leading: icon(_ruleIcons[r['code']] ?? Icons.check_circle_outline), title: Text(s.t('pts.rule.${r['code']}')),
                       trailing: Text('+${r['points']}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: _green)), onTap: () => openLink(context, _ruleLinks[r['code']] ?? '/home')),
               ]),
             _ => history.isEmpty ? empty('pts.history_empty') : card([
@@ -112,41 +111,29 @@ class _RewardsScreenState extends State<RewardsScreen> {
                   ListTile(dense: true,
                     title: Text(h['kind'] == 'Earned' && h['ruleCode'] != null ? s.t('pts.rule.${h['ruleCode']}') : h['reason'] as String, style: const TextStyle(fontSize: 15)),
                     subtitle: Text([shortDate(h['at'] as String), if (h['kind'] != 'Earned') s.t('pts.kind.${h['kind']}')].join(', ')),
-                    trailing: Text('${(h['points'] as num) > 0 ? '+' : ''}${h['points']}', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: (h['points'] as num) > 0 ? _green : const Color(0xFFB3261E)))),
+                    trailing: Text('${(h['points'] as num) > 0 ? '+' : ''}${h['points']}', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: (h['points'] as num) > 0 ? _green : const Color(0xFF9C4552)))),
               ]),
           };
-          return ListView(padding: const EdgeInsets.all(12), children: [
+          return ListView(padding: const EdgeInsets.all(16), children: [
             Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(color: bandDeep(s.band), borderRadius: BorderRadius.circular(18)),
-              child: DefaultTextStyle.merge(style: const TextStyle(color: Colors.white, fontSize: 13.5), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(gradient: RadialGradient(center: const Alignment(-0.6, -0.4), radius: 1.6, colors: [bandGlow(s.band), bandDeep(s.band)]), borderRadius: BorderRadius.circular(20)),
+              child: DefaultTextStyle.merge(style: const TextStyle(color: ink, fontSize: 13.5), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Row(children: [
                   CircleAvatar(radius: 25, backgroundColor: levelColor(lv['code'] as String), child: const Icon(Icons.emoji_events_outlined, color: Color(0xFF2B2B2B))),
                   const SizedBox(width: 12),
-                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('$balance', style: const TextStyle(fontSize: 28, height: 1.1, fontWeight: FontWeight.w800)), Text(s.t('pts.to_spend'))])),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('$balance', style: const TextStyle(fontFamily: display, fontSize: 32, height: 1.1, fontWeight: FontWeight.w700)), Text(s.t('pts.to_spend'))])),
                   Column(crossAxisAlignment: CrossAxisAlignment.end, children: [Text(s.t('level.${lv['code']}'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)), Text(s.t('pts.week', {'n': d['thisWeek']}))]),
                 ]),
                 const SizedBox(height: 10),
-                ClipRRect(borderRadius: BorderRadius.circular(5), child: LinearProgressIndicator(minHeight: 8, value: (lv['percent'] as num) / 100, color: const Color(0xFFFFC35C), backgroundColor: Colors.white24)),
+                ClipRRect(borderRadius: BorderRadius.circular(5), child: LinearProgressIndicator(minHeight: 5, value: (lv['percent'] as num) / 100, color: const Color(0xFFC39A4F), backgroundColor: const Color(0x1A2A2D2C))),
                 const SizedBox(height: 8),
                 Text(lv['nextCode'] == null ? s.t('pts.top_level') : s.t('pts.next_level', {'n': (lv['nextFrom'] as num) - (d['earned'] as num), 'level': s.t('level.${lv['nextCode']}')})),
               ])),
             ),
             const SizedBox(height: 10),
-            Row(children: [
-              for (final (i, (ic, k)) in const [(Icons.redeem_outlined, 'pts.shop'), (Icons.leaderboard_outlined, 'pts.league'), (Icons.add_circle_outline, 'pts.earn'), (Icons.list_alt, 'pts.history')].indexed) ...[
-                if (i > 0) const SizedBox(width: 6),
-                Expanded(child: Semantics(selected: tab == i, button: true, child: Material(
-                  color: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: tab == i ? bandColor(s.band) : const Color(0xFFDCDCD8))),
-                  child: InkWell(borderRadius: BorderRadius.circular(12), onTap: () => setState(() => tab = i), child: Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Column(children: [
-                    Icon(ic, size: 20, color: tab == i ? bandColor(s.band) : Colors.grey.shade700),
-                    Text(s.t(k), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: tab == i ? bandColor(s.band) : null)),
-                  ]))),
-                ))),
-              ],
-            ]),
-            const SizedBox(height: 10),
+            SegTabs(labels: [for (final k in const ['pts.shop', 'pts.league', 'pts.earn', 'pts.history']) s.t(k)], index: tab, onTap: (i) => setState(() => tab = i)),
+            const SizedBox(height: 12),
             body,
           ]);
         },

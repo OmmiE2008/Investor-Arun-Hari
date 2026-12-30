@@ -21,7 +21,7 @@ class LearnScreen extends StatelessWidget {
           Card(child: ListTile(
             title: Text(c['title'] as String),
             subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              if (c['recommended'] == true) Text(s.t('learn.recommended'), style: TextStyle(color: Colors.orange.shade800)),
+              if (c['recommended'] == true) Text(s.t('learn.recommended'), style: TextStyle(color: const Color(0xFF85591D))),
               const SizedBox(height: 4),
               LinearProgressIndicator(value: (c['lessons'] as num) == 0 ? 0 : (c['completed'] as num) / (c['lessons'] as num)),
             ]),
@@ -127,7 +127,7 @@ class CourseScreen extends StatelessWidget {
             const SizedBox(height: 12),
             for (final l in (d['lessons'] as List).cast<Map>())
               ListTile(
-                leading: l['completed'] == true ? const Icon(Icons.check_circle, color: Colors.green) : CircleAvatar(radius: 12, child: Text('${l['order']}', style: const TextStyle(fontSize: 11))),
+                leading: l['completed'] == true ? const Icon(Icons.check_circle, color: Color(0xFF2F7258)) : CircleAvatar(radius: 12, child: Text('${l['order']}', style: const TextStyle(fontSize: 11))),
                 title: Text(l['title'] as String),
                 subtitle: Text('${l['kind']} · ${l['minutes']} min${l['score'] != null ? ' · ${l['score']}%' : ''}'),
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => LessonScreen(id: l['id'] as String))).then((_) => reload()),
@@ -176,7 +176,7 @@ class _LessonScreenState extends State<LessonScreen> {
                   child: Column(children: [
                     for (var j = 0; j < (quiz[i]['options'] as List).length; j++)
                       RadioListTile<int>(value: j, title: Text((quiz[i]['options'] as List)[j] as String),
-                          tileColor: (result?['correctIndexes'] as List?)?.elementAtOrNull(i) == j ? Colors.green.shade50 : null),
+                          tileColor: (result?['correctIndexes'] as List?)?.elementAtOrNull(i) == j ? const Color(0xFFE8F2EC) : null),
                   ]),
                 ),
               ],
@@ -184,7 +184,7 @@ class _LessonScreenState extends State<LessonScreen> {
               Text(result!['passed'] == true
                   ? (isQuiz ? s.t('lesson.passed', {'score': result!['score']}) : s.t('common.saved'))
                   : s.t('lesson.failed', {'score': result!['score'], 'pass': l['passMark']}),
-                  style: TextStyle(color: result!['passed'] == true ? Colors.green.shade700 : Colors.red, fontWeight: FontWeight.bold)),
+                  style: TextStyle(color: result!['passed'] == true ? const Color(0xFF2F7258) : const Color(0xFF9C4552), fontWeight: FontWeight.bold)),
             const SizedBox(height: 16),
             if (!passed)
               FilledButton(

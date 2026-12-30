@@ -61,7 +61,7 @@ class _AskSheetState extends State<AskSheet> {
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(context).viewInsets.bottom + 16),
       child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(s.t('mentor.ask'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+        Text(s.t('mentor.ask'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
         const SizedBox(height: 12),
         TextField(controller: body, autofocus: true, minLines: 3, maxLines: 6, onChanged: (_) => setState(() {}), decoration: InputDecoration(hintText: s.t('mentor.question_hint'), border: const OutlineInputBorder())),
         const SizedBox(height: 12),
@@ -133,7 +133,7 @@ class _QueryScreenState extends State<QueryScreen> {
                   margin: const EdgeInsets.symmetric(vertical: 4),
                   padding: const EdgeInsets.all(10),
                   constraints: const BoxConstraints(maxWidth: 320),
-                  decoration: BoxDecoration(color: m['fromAgent'] == true ? Colors.blue.shade50 : Colors.grey.shade200, borderRadius: BorderRadius.circular(12)),
+                  decoration: BoxDecoration(color: m['fromAgent'] == true ? const Color(0xFFECECE8) : Colors.grey.shade200, borderRadius: BorderRadius.circular(12)),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(m['authorName'] as String, style: Theme.of(context).textTheme.bodySmall),
                     Text(m['body'] as String),
@@ -165,7 +165,7 @@ class _QueryScreenState extends State<QueryScreen> {
                     await reload();
                   }),
               ]),
-            if (q['rating'] != null) Row(children: [for (var n = 1; n <= 5; n++) Icon(n <= (q['rating'] as num) ? Icons.star : Icons.star_border, color: Colors.amber)]),
+            if (q['rating'] != null) Row(children: [for (var n = 1; n <= 5; n++) Icon(n <= (q['rating'] as num) ? Icons.star : Icons.star_border, color: const Color(0xFFC39A4F))]),
           ]);
         },
       ),

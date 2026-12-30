@@ -63,14 +63,16 @@ class _LoginScreenState extends State<LoginScreen> {
               items: [for (final l in languages) DropdownMenuItem(value: l['code'] as String, child: Text(l['nativeName'] as String))],
               onChanged: (v) => v == null ? null : s.setLocale(v, save: false),
             ),
+          const SizedBox(height: 12),
           if (mfaToken == null) ...[
             TextField(controller: id, decoration: InputDecoration(labelText: s.t('login.identifier')), keyboardType: TextInputType.emailAddress, autocorrect: false),
+            const SizedBox(height: 12),
             TextField(controller: pw, decoration: InputDecoration(labelText: s.t('login.password')), obscureText: true, onSubmitted: (_) => submit()),
           ] else
             TextField(controller: code, decoration: InputDecoration(labelText: s.t('mfa.code')), keyboardType: TextInputType.number, onSubmitted: (_) => submit()),
           if (error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
           const SizedBox(height: 24),
-          FilledButton(onPressed: busy ? null : submit, child: Text(s.t('login.submit'))),
+          FilledButton(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)), onPressed: busy ? null : submit, child: Text(s.t('login.submit'))),
         ]),
       ),
     );

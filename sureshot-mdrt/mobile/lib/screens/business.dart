@@ -5,7 +5,7 @@ import '../app_state.dart';
 import '../graphics.dart';
 import 'programme.dart';
 
-const _statusColor = {'Verified': Color(0xFF1D7A3A), 'Rejected': Color(0xFFC8102E), 'Pending': Color(0xFFA15C00)};
+const _statusColor = {'Verified': Color(0xFF2F7258), 'Rejected': Color(0xFF9C4552), 'Pending': Color(0xFF85591D)};
 
 /// Opens the add-policy sheet. True when a policy was sent to be checked.
 Future<bool> addPolicy(BuildContext context) async {
@@ -38,10 +38,10 @@ class BusinessScreen extends StatelessWidget {
                 if (((p['goalPremium'] as num?) ?? 0) > 0) ('stat.goal', p['goalPercent'] as num, p['goalPremium'] as num),
               ])
                 Card(margin: const EdgeInsets.only(bottom: 8), child: Padding(padding: const EdgeInsets.all(12), child: Row(children: [
-                  RingChart(label: s.t(key), center: '${percent.round()}%', size: 72, stroke: 7, fontSize: 16, textColor: Colors.black87, track: const Color(0xFFE9E6E4), rings: [(percent: percent.toDouble(), color: bandColor(s.band))]),
+                  RingChart(label: s.t(key), center: '${percent.round()}%', size: 72, stroke: 7, fontSize: 16, textColor: Colors.black87, track: const Color(0xFFECECE8), rings: [(percent: percent.toDouble(), color: bandColor(s.band))]),
                   const SizedBox(width: 14),
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(s.t(key), style: const TextStyle(fontWeight: FontWeight.w800)),
+                    Text(s.t(key), style: const TextStyle(fontWeight: FontWeight.w700)),
                     Text(s.t('mdrt.verified_of', {'verified': rupees((p['verified'] as num?) ?? 0), 'target': rupees(of)})),
                   ])),
                 ]))),
@@ -62,7 +62,7 @@ class BusinessScreen extends StatelessWidget {
                 ])),
                 const SizedBox(width: 8),
                 Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Text(rupees(b['firstYearPremium'] as num), style: const TextStyle(fontWeight: FontWeight.w800)),
+                  Text(rupees(b['firstYearPremium'] as num), style: const TextStyle(fontWeight: FontWeight.w700)),
                   Text(s.t('status.${b['status']}'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _statusColor[b['status']])),
                 ]),
               ]))),
@@ -118,7 +118,7 @@ class _AddPolicySheetState extends State<AddPolicySheet> {
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.viewInsetsOf(context).bottom),
       child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(s.t('biz.add'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+        Text(s.t('biz.add'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
         gap,
         field('biz_policy', policy, s.t('biz.policy'), caps: TextCapitalization.characters),
         gap,

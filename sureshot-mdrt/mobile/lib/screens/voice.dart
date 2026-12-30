@@ -109,11 +109,11 @@ class _VoiceScreenState extends State<VoiceScreen> {
         Center(child: FloatingActionButton.large(
           heroTag: 'mic',
           onPressed: consent ? () => toggle(s) : null,
-          backgroundColor: listening ? Colors.red : bandColor(s.band),
+          backgroundColor: listening ? const Color(0xFF9C4552) : bandColor(s.band),
           child: Icon(listening ? Icons.stop : Icons.mic, color: Colors.white),
         )),
         Center(child: Text(listening ? s.t('voice.stop') : s.t('voice.record'))),
-        if (!micReady) Text(s.t('voice.no_mic'), style: const TextStyle(color: Colors.red)),
+        if (!micReady) Text(s.t('voice.no_mic'), style: const TextStyle(color: Color(0xFF9C4552))),
         const SizedBox(height: 12),
         TextField(controller: transcript, maxLines: 4, onChanged: (_) => setState(() {}), decoration: InputDecoration(labelText: s.t('voice.transcript'), border: const OutlineInputBorder())),
         const SizedBox(height: 12),
