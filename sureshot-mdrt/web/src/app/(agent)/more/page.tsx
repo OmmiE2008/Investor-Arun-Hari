@@ -1,22 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
 import { useAgent } from "@/components/agent/shell";
 import { Icon, Tone } from "@/components/icons";
-import { api, logout } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 
-type Lang = { code: string; nativeName: string };
-
 export default function MorePage() {
-  const { t, locale, setLocale } = useI18n();
+  const { t } = useI18n();
   const { me, on } = useAgent();
-  const router = useRouter();
-  const [langs, setLangs] = useState<Lang[]>([]);
-  useEffect(() => { api<Lang[]>("/v1/languages").then(setLangs).catch(() => undefined); }, []);
   type Item = { href: string; label: string; icon: string; tone: Tone; badge?: number };
+  // Account pages, language and sign out are in Settings, one tap from the name at the top.
   // Goals, business, courses, library, coach and mentors live in the bottom tabs, so they are not repeated here.
   const groups: [string, (Item | false)[]][] = [
     ["more.g_progress", [
@@ -35,12 +28,6 @@ export default function MorePage() {
       on("academy") && { href: "/more/webinars", label: t("more.webinars"), icon: "video", tone: "blue" },
       on("competitions") && { href: "/more/competitions", label: t("more.competitions"), icon: "trophy", tone: "purple" },
       on("groups") && { href: "/more/groups", label: t("groups.title"), icon: "users", tone: "green" },
-    ]],
-    ["more.g_account", [
-      on("accountability") && { href: "/more/notices", label: t("more.notices"), icon: "notice", tone: "gray" },
-      on("accountability") && { href: "/more/accountability", label: t("more.policies"), icon: "shield", tone: "gray" },
-      { href: "/more/privacy", label: t("more.privacy"), icon: "person", tone: "gray" },
-      { href: "/more/devices", label: t("more.devices"), icon: "phone", tone: "gray" },
     ]],
   ];
   return (
@@ -61,14 +48,6 @@ export default function MorePage() {
           </section>
         );
       })}
-      <div className="row more-foot">
-        <label className="lang"><Icon name="globe" size={20} />
-          <select aria-label={t("more.language")} value={locale} onChange={async (e) => { setLocale(e.target.value); await api("/v1/me/language", { method: "PUT", json: { locale: e.target.value } }).catch(() => undefined); }}>
-            {langs.map((l) => <option key={l.code} value={l.code}>{l.nativeName}</option>)}
-          </select>
-        </label>
-        <button className="secondary" onClick={async () => { await logout(); router.replace("/login"); }}><Icon name="logout" size={18} />{t("common.sign_out")}</button>
-      </div>
     </div>
   );
 }

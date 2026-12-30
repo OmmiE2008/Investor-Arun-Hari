@@ -3242,5 +3242,17 @@
   "notif.open": [
     "Open",
     "खोलें"
+  ],
+  "report.of": [
+    "of {n}",
+    "{n} में से"
+  ],
+  "perf.parts": [
+    "What makes your score",
+    "आपका स्कोर कैसे बनता है"
+  ],
+  "report.type": [
+    "Type a number for {name}",
+    "{name} की संख्या लिखें"
   ]
 }

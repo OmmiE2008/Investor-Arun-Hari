@@ -60,7 +60,7 @@ const P: Record<string, React.ReactNode> = {
 
 export function Icon({ name, size = 24 }: { name: string; size?: number }) {
   return (
-    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       {P[name] ?? P.more}
     </svg>
   );
@@ -88,13 +88,13 @@ export function Tiles({ items, cols = 3 }: { items: TileItem[]; cols?: number })
   );
 }
 
-/** Tab switch with an icon above each label, so a screen shows one thing at a time instead of a long scroll. */
-export function IconSeg<T extends string>({ items, value, onChange }: { items: { key: T; icon: string; label: string; badge?: number }[]; value: T; onChange: (v: T) => void }) {
+/** Text tabs, so a screen shows one thing at a time instead of a long scroll. Words alone are quicker to read than a row of small pictures. */
+export function IconSeg<T extends string>({ items, value, onChange }: { items: { key: T; icon?: string; label: string; badge?: number }[]; value: T; onChange: (v: T) => void }) {
   return (
     <div className="iseg" role="tablist">
       {items.map((i) => (
         <button key={i.key} type="button" role="tab" aria-selected={value === i.key} className={value === i.key ? "on" : ""} onClick={() => onChange(i.key)}>
-          <span className="ib"><Icon name={i.icon} size={20} />{i.badge ? <span className="dot">{i.badge}</span> : null}</span>{i.label}
+          {i.label}{i.badge ? <span className="count-pill">{i.badge}</span> : null}
         </button>
       ))}
     </div>

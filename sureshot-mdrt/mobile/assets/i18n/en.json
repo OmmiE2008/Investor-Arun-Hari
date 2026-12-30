@@ -866,5 +866,8 @@
   "dev.sound": "Sound",
   "dev.vibration": "Vibration",
   "dev.no_vibration": "This browser has no vibration.",
-  "notif.open": "Open"
+  "notif.open": "Open",
+  "report.of": "of {n}",
+  "perf.parts": "What makes your score",
+  "report.type": "Type a number for {name}"
 }

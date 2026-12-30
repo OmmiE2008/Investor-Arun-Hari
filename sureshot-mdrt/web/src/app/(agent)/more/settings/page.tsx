@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ErrorBox } from "@/components/ui";
 import { Skeleton, useAgent, useLoad } from "@/components/agent/shell";
 import { AlertsCard } from "@/components/agent/alerts-card";
 import { Icon } from "@/components/icons";
-import { api } from "@/lib/api";
+import { api, logout } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 
 type Prefs = { quietFrom?: string; quietTo?: string; push: boolean; email: boolean; whatsApp: boolean; whatsAppOptInAt?: string; mutedCategories: string[] };
@@ -14,8 +15,11 @@ const CATS = ["Motivation", "Reminder", "Recognition", "Report", "Announcement",
 
 /** A07 Profile and A40 Profile and settings: personal details, communication preferences and quiet hours, password, devices, consent and support. */
 export default function SettingsPage() {
-  const { t } = useI18n();
-  const { me, toast } = useAgent();
+  const { t, locale, setLocale } = useI18n();
+  const { me, on, toast } = useAgent();
+  const router = useRouter();
+  const [langs, setLangs] = useState<{ code: string; nativeName: string }[]>([]);
+  useEffect(() => { api<{ code: string; nativeName: string }[]>("/v1/languages").then(setLangs).catch(() => undefined); }, []);
   const prefs = useLoad<Prefs>("/v1/me/preferences");
   const [p, setP] = useState<Prefs | null>(null);
   useEffect(() => { if (prefs.data) setP(prefs.data); }, [prefs.data]);
@@ -95,9 +99,16 @@ export default function SettingsPage() {
       </details>
 
       <div className="list">
-        <Link href="/more/devices" style={{ color: "inherit" }}><div className="grow">{t("more.devices")}</div>›</Link>
-        <Link href="/more/privacy" style={{ color: "inherit" }}><div className="grow">{t("set.privacy_consent")}</div>›</Link>
-        <Link href="/mentor" style={{ color: "inherit" }}><div className="grow">{t("set.support")}</div>›</Link>
+        {([[true, "/more/devices", "more.devices"], [true, "/more/privacy", "set.privacy_consent"], [on("accountability"), "/more/notices", "more.notices"], [on("accountability"), "/more/accountability", "more.policies"], [true, "/mentor", "set.support"]] as [boolean, string, string][])
+          .filter(([show]) => show).map(([, href, label]) => <Link key={href} href={href} className="list-row"><span className="grow">{t(label)}</span><Icon name="arrow" size={18} /></Link>)}
+      </div>
+      <div className="row more-foot">
+        <label className="lang"><Icon name="globe" size={20} />
+          <select aria-label={t("more.language")} value={locale} onChange={async (e) => { setLocale(e.target.value); await api("/v1/me/language", { method: "PUT", json: { locale: e.target.value } }).catch(() => undefined); }}>
+            {langs.map((l) => <option key={l.code} value={l.code}>{l.nativeName}</option>)}
+          </select>
+        </label>
+        <button className="secondary" onClick={async () => { await logout(); router.replace("/login"); }}><Icon name="logout" size={18} />{t("common.sign_out")}</button>
       </div>
     </div>
   );

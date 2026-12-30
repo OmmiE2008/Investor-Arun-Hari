@@ -31,12 +31,11 @@ export function NextEvent({ events, today }: { events: EventItem[]; today: strin
   const { t, locale } = useI18n();
   const { done, join } = useJoin();
   const e = events.find((x) => !x.attended && !done[x.id]) ?? events[0];
-  if (!e) return <Link href="/more/calendar" className="next-event"><span className="ic blue"><Icon name="calendar" size={20} /></span><span className="grow">{t("week.none")}</span></Link>;
+  if (!e) return null;
   const when = e.date === today ? t("tasks.today") : fmtDate(e.date, locale, { weekday: "short", day: "numeric", month: "short" });
   return (
     <div className="next-event">
-      <Link href="/more/calendar"><span className="ic blue"><Icon name={e.kind === "Webinar" ? "video" : "calendar"} size={20} /></span>
-        <span className="grow"><b>{e.title}</b><span>{when}{e.startTime ? `, ${clock(e.startTime, locale)}` : ""}{e.mandatory ? `. ${t("event.mandatory")}` : ""}</span></span></Link>
+      <Link href="/more/calendar">        <span className="grow"><b>{e.title}</b><span>{when}{e.startTime ? `, ${clock(e.startTime, locale)}` : ""}{e.mandatory ? `. ${t("event.mandatory")}` : ""}</span></span></Link>
       {e.kind !== "Holiday" && !(e.attended || done[e.id]) && <button className="small" onClick={() => join(e)}>{e.joinUrl ? t("event.join") : t("event.done")}</button>}
     </div>
   );

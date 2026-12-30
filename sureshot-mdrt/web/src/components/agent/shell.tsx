@@ -44,13 +44,13 @@ const titleOf = (path: string): string | undefined => {
   for (let p = path; p; p = p.slice(0, p.lastIndexOf("/"))) if (TITLES[p]) return TITLES[p];
 };
 
-function TopBar({ path, unread, bell, name, day, total, streak, points }: { points?: number; path: string; unread: number; bell: boolean; name: string; day?: number; total?: number; streak?: number }) {
+function TopBar({ path, unread, bell, name, day, total }: { path: string; unread: number; bell: boolean; name: string; day?: number; total?: number }) {
   const { t } = useI18n();
   const router = useRouter();
   const isTab = TABS.some((x) => x.href === path);
   const title = titleOf(path);
   return (
-    <header className="topbar">
+    <header className={`topbar ${path === "/home" ? "on-deep" : ""}`}>
       {path === "/home" ? (
         <div className="hello"><strong>{t("home.hello", { name })}</strong>{day ? <span>{t("home.day_of", { day, total: total ?? 365 })}</span> : null}</div>
       ) : (
@@ -63,12 +63,10 @@ function TopBar({ path, unread, bell, name, day, total, streak, points }: { poin
         </>
       )}
       <span className="spacer" />
-      {streak ? <Link href="/more/achievements" className="streak" aria-label={t("perf.streak_days", { n: streak })}><Icon name="fire" size={18} />{streak}</Link> : null}
-      {points != null && path !== "/more/rewards" && <Link href="/more/rewards" className="streak pts" aria-label={t("pts.short", { n: points })}><Icon name="sparkle" size={18} />{points.toLocaleString("en-IN")}</Link>}
       {bell && (
-        <Link href="/more/notifications" className="icon-btn" aria-label={t("more.notifications")}>
+        <Link href="/more/notifications" className="icon-btn" aria-label={`${t("more.notifications")}${unread ? ` (${unread})` : ""}`}>
           <Icon name="bell" />
-          {unread > 0 && <span className="dot">{unread > 9 ? "9+" : unread}</span>}
+          {unread > 0 && <span className="new-mark" />}
         </Link>
       )}
     </header>
@@ -170,7 +168,7 @@ export function AgentShell({ me, children }: { me: Me; children: React.ReactNode
   return (
     <Ctx.Provider value={{ me, points, refreshPoints, unread, refreshUnread, toast, on, band, setBand }}>
       <div className="app" data-perf={band ?? undefined}>
-        {!immersive && <TopBar path={path} unread={unread} bell={on("notifications")} name={me.fullName.split(" ")[0]} day={today?.programmeDay} total={today?.totalDays} streak={today?.discipline?.streak} points={points?.balance} />}
+        {!immersive && <TopBar path={path} unread={unread} bell={on("notifications")} name={me.fullName.split(" ")[0]} day={today?.programmeDay} total={today?.totalDays} />}
         {(offline || trouble) && <div className="offline" role="status"><Icon name="notice" size={18} /><span className="grow">{t(offline ? "err.offline_bar" : "err.server")}</span>{!offline && <button type="button" onClick={() => retryFailed()}>{t("err.retry")}</button>}</div>}
         {children}
       </div>

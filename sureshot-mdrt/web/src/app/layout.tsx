@@ -1,5 +1,8 @@
 import type { Metadata, Viewport } from "next";
+import "@fontsource-variable/red-hat-display";
+import "@fontsource-variable/red-hat-text";
 import "./globals.css";
+import "./theme.css";
 import { Pwa } from "@/components/pwa";
 import { I18nProvider } from "@/lib/i18n";
 
@@ -11,7 +14,7 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: "Sureshot", statusBarStyle: "default" },
 };
 
-export const viewport: Viewport = { themeColor: "#c8102e", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#f5f5f7", width: "device-width", initialScale: 1 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

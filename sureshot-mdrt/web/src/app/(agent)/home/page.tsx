@@ -5,8 +5,8 @@ import { useEffect, useMemo, useState } from "react";
 import { ErrorBox } from "@/components/ui";
 import { Band, fmtDate, Skeleton, useAgent, useLoad } from "@/components/agent/shell";
 import { ACTIVITIES, EventItem, NextEvent } from "@/components/agent/events";
-import { Target } from "@/components/agent/graphics";
-import { Icon, Tone } from "@/components/icons";
+import { ScoreDial } from "@/components/agent/graphics";
+import { Icon } from "@/components/icons";
 import { api, ApiError, isOffline } from "@/lib/api";
 import { sound } from "@/lib/feedback";
 import { useI18n } from "@/lib/i18n";
@@ -24,12 +24,7 @@ type Today = {
 };
 type Perf = { score: number; band: Band; parts: { key: string; percent: number; band: Band }[]; focus?: string; toNextBand?: number; greenFrom: number; amberFrom: number };
 
-const PART_ICON: Record<string, string> = { discipline: "shield", tasks: "phone", meetings: "handshake", attendance: "video", goal: "trophy" };
-/** Streak levels give a reason to come back tomorrow. */
-const level = (streak: number) => (streak >= 60 ? ["platinum", 4] : streak >= 21 ? ["gold", 3] : streak >= 7 ? ["silver", 2] : ["bronze", 1]) as [string, number];
-
-
-/** Home fits one phone screen: how am I doing, today's report, and what is on next. Nothing here needs a scroll. */
+/** Home asks two things only: how am I doing, and what did I do today. */
 export default function HomePage() {
   const { t, locale } = useI18n();
   const { me, on, setBand } = useAgent();
@@ -42,13 +37,6 @@ export default function HomePage() {
   const time = data.deadline ? new Date(data.deadline).toLocaleTimeString(locale === "en" ? "en-IN" : `${locale}-IN`, { hour: "numeric", minute: "2-digit" }) : "";
   // The report card and today's session are already on this screen, so the banner only appears for something else that is waiting.
   const setup = data.primary && !["report", "webinar"].includes(data.primary.key) ? data.primary : null;
-  const quick = [
-    on("business_verification") && { href: "/plan?tab=business&add=1", icon: "policy", label: t("quick.policy"), tone: "green" },
-    on("daily_execution") && { href: "/more/tasks", icon: "check", label: t("quick.tasks"), tone: "blue" },
-    on("ai_coach") && { href: "/learn?tab=coach", icon: "sparkle", label: t("quick.coach"), tone: "purple" },
-    on("mentorship") && { href: "/mentor?ask=1", icon: "chat", label: t("quick.mentor"), tone: "teal" },
-  ].filter(Boolean) as { href: string; icon: string; label: string; tone: Tone }[];
-
   return (
     <div className="home">
       {data.programmeDay ? <ScoreCard data={data} /> : (
@@ -61,55 +49,50 @@ export default function HomePage() {
         </Link>
       )}
       {on("daily_execution") && data.programmeDay && <ReportCard data={data} time={time} userId={me.id} onSaved={reload} />}
-      {quick.length > 0 && (
-        <nav className="quick" aria-label={t("home.quick")}>
-          {quick.map((q) => <Link key={q.href} href={q.href}><span className={`ic ${q.tone}`}><Icon name={q.icon} size={22} /></span>{q.label}</Link>)}
-        </nav>
+      {on("daily_execution") && (
+        <div className="list next">
+          <NextEvent events={data.events} today={data.today} />
+          <Link href="/more/tasks" className="list-row"><span className="grow">{t("tasks.title")}</span><Icon name="arrow" size={18} /></Link>
+        </div>
       )}
-      {on("daily_execution") && <NextEvent events={data.events} today={data.today} />}
     </div>
   );
 }
 
-/** The target graphic with a named line for every ring, then one sentence saying what moves the score. Opens the full breakdown. */
+/** One number, one word and one sentence. Everything behind the score is a tap away, not on this screen. */
 function ScoreCard({ data }: { data: Today }) {
   const { t } = useI18n();
   const { points } = useAgent();
   const p = data.performance;
-  const parts = p
-    ? p.parts.map((x) => ({ ...x, label: t(`perf.part.${x.key}`), icon: PART_ICON[x.key] ?? "chart" }))
-    : [{ key: "day", label: t("home.year_done"), percent: Math.round((100 * data.programmeDay!) / data.totalDays), band: "green" as Band, icon: "calendar" }];
-  const [lv, stars] = level(data.discipline?.streak ?? 0);
-  const focusBand = p?.parts.find((x) => x.key === p.focus)?.band;
-  const line = !p ? null
-    : p.focus && p.toNextBand ? { title: t(p.band === "red" ? "perf.to_orange" : "perf.to_green", { n: p.toNextBand }), tip: t(`perf.tip.${p.focus}`) }
-    : p.band === "green" && p.focus && focusBand !== "green" ? { title: t("perf.lift_part", { part: t(`perf.part.${p.focus}`) }), tip: t(`perf.tip.${p.focus}`) }
-    : { title: t("perf.keep_green"), tip: "" };
+  const year = Math.round((100 * data.programmeDay!) / data.totalDays);
+  const line = !p ? null : p.focus && p.toNextBand ? t(p.band === "red" ? "perf.to_orange" : "perf.to_green", { n: p.toNextBand }) : t("perf.keep_green");
+  const streak = data.discipline?.streak ?? 0;
   return (
-    <Link href="/more/discipline" className="score">
-      <div className="score-top">
-        <Target parts={parts} score={p?.score ?? null} label={t("perf.score")} />
-        <div className="score-key">
-          <div className="score-band"><strong>{p ? t(`perf.${p.band}`) : t("home.day_of", { day: data.programmeDay!, total: data.totalDays })}</strong>{points ? <span>{t(`level.${points.level.code}`)}</span> : data.discipline && <span>{t(`level.${lv}`)} {"★".repeat(stars)}</span>}</div>
-          {parts.map((x) => <div key={x.key} className={`key ${x.band}`}><Icon name={x.icon} size={16} /><span>{x.label}</span><b>{x.percent}%</b></div>)}
+    <section className="score">
+      <Link href="/more/discipline" className="score-main">
+        {p ? <ScoreDial score={p.score} next={p.toNextBand ? (p.band === "red" ? p.amberFrom : p.greenFrom) : undefined} word={t(`perf.${p.band}`)} label={t("perf.score")} />
+          : <ScoreDial score={year} word={t("home.year_done")} label={t("home.year_done")} />}
+        {line && <span className="score-line">{line}<Icon name="arrow" size={16} /></span>}
+      </Link>
+      {(streak > 0 || !!points?.balance) && (
+        <div className="score-foot">
+          {streak > 0 && <Link href="/more/achievements"><Icon name="fire" size={17} />{t("perf.streak_days", { n: streak })}</Link>}
+          {!!points?.balance && <Link href="/more/rewards"><Icon name="trophy" size={17} />{t("pts.short", { n: points.balance.toLocaleString("en-IN") })}</Link>}
         </div>
-      </div>
-      {line && <div className="score-line"><strong>{line.title}</strong>{line.tip && <> {line.tip}</>}</div>}
-    </Link>
+      )}
+    </section>
   );
 }
 
-const ICON: Record<string, [string, Tone]> = { calls: ["phone", "blue"], prospects: ["userplus", "purple"], meetings: ["handshake", "teal"], presentations: ["present", "amber"], policies: ["policy", "green"] };
 const COUNTED = ACTIVITIES.filter((k) => k !== "premium");
 
-/** Tap a tile to add one. The bar under the tiles corrects the tile you touched last or adds five at once. Unsaved taps survive closing the app. */
+/** One line per activity: tap plus to add one, or tap the number to type it. Minus shows only when there is something to take away. Unsaved taps survive closing the app. */
 function ReportCard({ data, time, userId, onSaved }: { data: Today; time: string; userId: string; onSaved: () => void }) {
   const { t } = useI18n();
   const { on, toast } = useAgent();
   const saved = useMemo(() => data.today_Values ?? {}, [data.today_Values]);
   const draftKey = `report:${userId}:${data.today}`;
   const [values, setValues] = useState<Record<string, number>>(saved);
-  const [active, setActive] = useState<string>("calls");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [party, setParty] = useState(false);
@@ -163,36 +146,34 @@ function ReportCard({ data, time, userId, onSaved }: { data: Today; time: string
   return (
     <section className="card report" id="report">
       <div className="report-head">
-        <strong>{t("report.title")}</strong>
+        <h2>{t("report.title")}</h2>
         <span className={`state ${done && !dirty ? "ok" : ""}`}>{done && !dirty ? <><Icon name="check" size={16} />{t("cal.reported")}</> : kept ? <><Icon name="upload" size={16} />{t("report.waiting")}</> : dirty ? t("report.unsaved") : t("report.closes", { time })}</span>
         {on("voice_reporting") && <Link href="/more/voice" className="icon-btn" aria-label={t("more.voice")}><Icon name="mic" size={22} /></Link>}
       </div>
-      <div className="counts">
+      <div className="tallies">
         {COUNTED.map((k) => {
-          const v = values[k] ?? 0, target = data.targets[k];
-          const fill = target ? Math.min(100, (100 * v) / target) : v ? 100 : 0;
+          const v = values[k] ?? 0, target = data.targets[k], name = t(`act.${k}`);
+          const met = !!target && v >= target;
           return (
-            <button type="button" key={k} className={`count ${active === k ? "active" : ""} ${fill >= 100 ? "met" : ""}`} style={{ ["--fill" as string]: `${fill}%` }}
-              aria-label={`+1 ${t(`act.${k}`)}. ${v}${target ? ` / ${target}` : ""}`} onClick={() => { setActive(k); set(k, v + 1); sound(target && v + 1 === target ? "success" : "tap"); }}>
-              <span className={`glyph ${ICON[k][1]}`}><Icon name={ICON[k][0]} size={20} /></span>
-              <span className="num">{v}{target ? <small>/{target}</small> : null}</span>
-              <span className="nm">{t(`act.${k}`)}</span>
-            </button>
+            <div key={k} className={`tallyrow ${met ? "met" : ""}`} style={{ ["--fill" as string]: `${target ? Math.min(100, (100 * v) / target) : 0}%` }}>
+              <span className="nm">{name}</span>
+              {v > 0 && <button type="button" className="round" aria-label={`-1 ${name}`} onClick={() => { set(k, v - 1); }}><Icon name="minus" size={18} /></button>}
+              <label className="num"><input inputMode="numeric" aria-label={t("report.type", { name })} value={v} onFocus={(e) => e.target.select()} onChange={(e) => set(k, Number(e.target.value.replace(/[^0-9]/g, "").slice(0, 4)) || 0)} />{target ? <small>{t("report.of", { n: target })}</small> : null}</label>
+              <button type="button" className="round add" aria-label={`+1 ${name}. ${v}${target ? ` / ${target}` : ""}`} onClick={() => { set(k, v + 1); sound(target && v + 1 === target ? "success" : "tap"); }}><Icon name="plus" size={20} /></button>
+            </div>
           );
         })}
-        <label className={`count money ${values.premium ? "met" : ""}`} style={{ ["--fill" as string]: values.premium ? "100%" : "0%" }}>
-          <span className="glyph red"><Icon name="rupee" size={20} /></span>
-          <input inputMode="numeric" aria-label={t("act.premium")} value={values.premium ? values.premium.toLocaleString("en-IN") : ""} placeholder="0"
-            onChange={(e) => set("premium", Number(e.target.value.replace(/[^0-9]/g, "")) || 0)} />
-          <span className="nm">{t("act.premium")}</span>
-        </label>
+        {((values.policies ?? 0) > 0 || (values.premium ?? 0) > 0) && (
+          <div className="tallyrow extra">
+            <span className="nm">{t("act.premium")}</span>
+            <label className="money">₹<input inputMode="numeric" aria-label={t("act.premium")} value={values.premium ? values.premium.toLocaleString("en-IN") : ""} placeholder="0"
+              onChange={(e) => set("premium", Number(e.target.value.replace(/[^0-9]/g, "")) || 0)} /></label>
+            {on("business_verification") && <Link href="/plan?tab=business&add=1">{t("quick.policy")}</Link>}
+          </div>
+        )}
       </div>
       <ErrorBox error={error} />
-      <div className="report-foot">
-        <button type="button" className="step" aria-label={`-1 ${t(`act.${active}`)}`} disabled={!values[active]} onClick={() => set(active, (values[active] ?? 0) - 1)}><Icon name="minus" size={20} /></button>
-        <button type="button" className="step wide" aria-label={`+5 ${t(`act.${active}`)}`} onClick={() => set(active, (values[active] ?? 0) + 5)}>+5<Icon name={ICON[active][0]} size={18} /></button>
-        <button type="button" className="send" onClick={save} disabled={busy || kept || (done && !dirty)}>{done && !dirty ? t("common.saved") : t("report.save")}</button>
-      </div>
+      {!(done && !dirty) && <button type="button" className="send" onClick={save} disabled={busy || kept}>{t("report.save")}</button>}
       {party && <div className="confetti" aria-hidden>{Array.from({ length: 24 }, (_, i) => <i key={i} style={{ ["--i" as string]: i }} />)}</div>}
     </section>
   );

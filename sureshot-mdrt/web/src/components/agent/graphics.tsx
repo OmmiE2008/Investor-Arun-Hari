@@ -1,7 +1,18 @@
-import { Icon } from "@/components/icons";
-
 export type Tint = "green" | "amber" | "red";
 export type RingPart = { key: string; label: string; percent: number; band: Tint; icon: string };
+
+/** The score as a watch face: 100 marks, one lit for each point, and a pointer at the score that starts the next colour. */
+export function ScoreDial({ score, next, word, label }: { score: number | null; next?: number; word: string; label: string }) {
+  const at = (n: number, r: number) => { const a = (n / 100) * 2 * Math.PI - Math.PI / 2; return `${(120 + r * Math.cos(a)).toFixed(2)} ${(120 + r * Math.sin(a)).toFixed(2)}`; };
+  return (
+    <svg className="score-dial" viewBox="0 0 240 240" role="img" aria-label={`${label}: ${score ?? "–"}. ${word}`}>
+      {Array.from({ length: 100 }, (_, i) => <path key={i} d={`M${at(i, i % 25 === 0 ? 92 : 98)}L${at(i, 114)}`} className={score != null && i < score ? "lit" : ""} style={{ ["--i" as string]: i }} />)}
+      {next != null && <path className="aim" d={`M${at(next, 91)}L${at(next, 119)}`} />}
+      <text x="120" y="116" textAnchor="middle" dominantBaseline="central" className="num">{score ?? "–"}</text>
+      <text x="120" y="164" textAnchor="middle" className="word">{word}</text>
+    </svg>
+  );
+}
 
 /** The Sureshot target: one ring per measure, filled by how much of it is done, with the overall score as the bullseye. */
 export function Target({ parts, score, label }: { parts: RingPart[]; score: number | null; label: string }) {
@@ -43,7 +54,6 @@ export function Funnel({ steps }: { steps: { icon: string; tone: string; label: 
     <div className="funnel">
       {steps.map((s) => (
         <div key={s.label} className="fstep">
-          <span className={`ic sm ${s.tone}`}><Icon name={s.icon} size={18} /></span>
           <div className="grow">
             <div className="ftext"><span>{s.label}</span><b>{s.value}</b></div>
             <div className="ftrack"><i className={s.tone} style={{ width: `${Math.max(3, (100 * s.yearly) / max)}%` }} /></div>
