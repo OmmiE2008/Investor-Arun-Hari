@@ -7,8 +7,10 @@ import { Band, fmtDate, Skeleton, useAgent, useLoad } from "@/components/agent/s
 import { ACTIVITIES, EventItem, NextEvent } from "@/components/agent/events";
 import { Target } from "@/components/agent/graphics";
 import { Icon, Tone } from "@/components/icons";
-import { api, ApiError } from "@/lib/api";
+import { api, ApiError, isOffline } from "@/lib/api";
+import { sound } from "@/lib/feedback";
 import { useI18n } from "@/lib/i18n";
+import { dropReport, keepReport, REPORT_SENT, waiting } from "@/lib/outbox";
 
 type Today = {
   programmeDay?: number; totalDays: number; today: string; day1?: string;
@@ -35,7 +37,7 @@ export default function HomePage() {
   useEffect(() => { if (data) setBand(data.performance?.band ?? null); }, [data, setBand]);
 
   if (error instanceof ApiError && error.code === "enrolment.none") return <div className="alert info">{error.message}</div>;
-  if (!data) return <><ErrorBox error={error} /><Skeleton h={150} n={3} /></>;
+  if (!data) return <Skeleton h={150} n={3} />;
 
   const time = data.deadline ? new Date(data.deadline).toLocaleTimeString(locale === "en" ? "en-IN" : `${locale}-IN`, { hour: "numeric", minute: "2-digit" }) : "";
   // The report card and today's session are already on this screen, so the banner only appears for something else that is waiting.
@@ -72,6 +74,7 @@ export default function HomePage() {
 /** The target graphic with a named line for every ring, then one sentence saying what moves the score. Opens the full breakdown. */
 function ScoreCard({ data }: { data: Today }) {
   const { t } = useI18n();
+  const { points } = useAgent();
   const p = data.performance;
   const parts = p
     ? p.parts.map((x) => ({ ...x, label: t(`perf.part.${x.key}`), icon: PART_ICON[x.key] ?? "chart" }))
@@ -87,7 +90,7 @@ function ScoreCard({ data }: { data: Today }) {
       <div className="score-top">
         <Target parts={parts} score={p?.score ?? null} label={t("perf.score")} />
         <div className="score-key">
-          <div className="score-band"><strong>{p ? t(`perf.${p.band}`) : t("home.day_of", { day: data.programmeDay!, total: data.totalDays })}</strong>{data.discipline && <span>{t(`level.${lv}`)} {"★".repeat(stars)}</span>}</div>
+          <div className="score-band"><strong>{p ? t(`perf.${p.band}`) : t("home.day_of", { day: data.programmeDay!, total: data.totalDays })}</strong>{points ? <span>{t(`level.${points.level.code}`)}</span> : data.discipline && <span>{t(`level.${lv}`)} {"★".repeat(stars)}</span>}</div>
           {parts.map((x) => <div key={x.key} className={`key ${x.band}`}><Icon name={x.icon} size={16} /><span>{x.label}</span><b>{x.percent}%</b></div>)}
         </div>
       </div>
@@ -102,7 +105,7 @@ const COUNTED = ACTIVITIES.filter((k) => k !== "premium");
 /** Tap a tile to add one. The bar under the tiles corrects the tile you touched last or adds five at once. Unsaved taps survive closing the app. */
 function ReportCard({ data, time, userId, onSaved }: { data: Today; time: string; userId: string; onSaved: () => void }) {
   const { t } = useI18n();
-  const { on, toast } = useAgent();
+  const { on, toast, refreshPoints } = useAgent();
   const saved = useMemo(() => data.today_Values ?? {}, [data.today_Values]);
   const draftKey = `report:${userId}:${data.today}`;
   const [values, setValues] = useState<Record<string, number>>(saved);
@@ -110,6 +113,14 @@ function ReportCard({ data, time, userId, onSaved }: { data: Today; time: string
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [party, setParty] = useState(false);
+  // A report sent without a connection waits on the phone; the card says so until it has gone out.
+  const [kept, setKept] = useState(false);
+  useEffect(() => {
+    setKept(!!waiting(userId)[data.today]);
+    const sent = (e: Event) => { setKept(false); if ((e as CustomEvent<{ sent: boolean }>).detail.sent) try { localStorage.removeItem(draftKey); } catch { /* storage may be blocked */ } onSaved(); refreshPoints(); };
+    window.addEventListener(REPORT_SENT, sent);
+    return () => window.removeEventListener(REPORT_SENT, sent);
+  }, [userId, data.today, draftKey, onSaved, refreshPoints]);
   useEffect(() => {
     let draft: Record<string, number> | null = null;
     try { draft = JSON.parse(localStorage.getItem(draftKey) ?? "null"); } catch { /* storage may be blocked */ }
@@ -120,6 +131,7 @@ function ReportCard({ data, time, userId, onSaved }: { data: Today; time: string
   const set = (k: string, v: number) => {
     const next = { ...values, [k]: Math.max(0, v) };
     setValues(next);
+    setKept(false);
     try { localStorage.setItem(draftKey, JSON.stringify(next)); } catch { /* storage may be blocked */ }
   };
   const done = data.reportState === "done";
@@ -129,14 +141,21 @@ function ReportCard({ data, time, userId, onSaved }: { data: Today; time: string
     setBusy(true);
     setError(null);
     try {
-      await api("/v1/daily/report", { method: "PUT", json: { date: data.today, values } });
+      const r = await api<{ award?: { points: number; badges: number; newLevel?: string } }>("/v1/daily/report", { method: "PUT", json: { date: data.today, values } });
       try { localStorage.removeItem(draftKey); } catch { /* storage may be blocked */ }
+      dropReport(userId, data.today);
+      const won = r?.award?.points ? ` ${t("pts.earned", { n: r.award.points })}` : "";
       const withTarget = COUNTED.filter((k) => data.targets[k]);
-      if (withTarget.length > 0 && withTarget.every((k) => (values[k] ?? 0) >= data.targets[k])) { setParty(true); setTimeout(() => setParty(false), 2400); toast(t("report.all_hit")); }
-      else toast(t("report.saved", { time }));
+      const hit = withTarget.length > 0 && withTarget.every((k) => (values[k] ?? 0) >= data.targets[k]);
+      if (hit || r?.award?.newLevel) {
+        setParty(true); setTimeout(() => setParty(false), 2400);
+        toast(r?.award?.newLevel ? t("pts.new_level", { level: t(`level.${r.award.newLevel}`) }) + won : t("report.all_hit") + won, "celebrate");
+      } else toast(t("report.saved", { time }) + won);
+      refreshPoints();
       onSaved();
     } catch (e) {
-      setError(e);
+      if (isOffline(e) && keepReport(userId, data.today, values)) { setKept(true); toast(t("report.kept"), "notify"); }
+      else setError(e);
     } finally {
       setBusy(false);
     }
@@ -146,7 +165,7 @@ function ReportCard({ data, time, userId, onSaved }: { data: Today; time: string
     <section className="card report" id="report">
       <div className="report-head">
         <strong>{t("report.title")}</strong>
-        <span className={`state ${done && !dirty ? "ok" : ""}`}>{done && !dirty ? <><Icon name="check" size={16} />{t("cal.reported")}</> : dirty ? t("report.unsaved") : t("report.closes", { time })}</span>
+        <span className={`state ${done && !dirty ? "ok" : ""}`}>{done && !dirty ? <><Icon name="check" size={16} />{t("cal.reported")}</> : kept ? <><Icon name="upload" size={16} />{t("report.waiting")}</> : dirty ? t("report.unsaved") : t("report.closes", { time })}</span>
         {on("voice_reporting") && <Link href="/more/voice" className="icon-btn" aria-label={t("more.voice")}><Icon name="mic" size={22} /></Link>}
       </div>
       <div className="counts">
@@ -155,7 +174,7 @@ function ReportCard({ data, time, userId, onSaved }: { data: Today; time: string
           const fill = target ? Math.min(100, (100 * v) / target) : v ? 100 : 0;
           return (
             <button type="button" key={k} className={`count ${active === k ? "active" : ""} ${fill >= 100 ? "met" : ""}`} style={{ ["--fill" as string]: `${fill}%` }}
-              aria-label={`+1 ${t(`act.${k}`)}. ${v}${target ? ` / ${target}` : ""}`} onClick={() => { setActive(k); set(k, v + 1); }}>
+              aria-label={`+1 ${t(`act.${k}`)}. ${v}${target ? ` / ${target}` : ""}`} onClick={() => { setActive(k); set(k, v + 1); sound(target && v + 1 === target ? "success" : "tap"); }}>
               <span className={`glyph ${ICON[k][1]}`}><Icon name={ICON[k][0]} size={20} /></span>
               <span className="num">{v}{target ? <small>/{target}</small> : null}</span>
               <span className="nm">{t(`act.${k}`)}</span>
@@ -173,7 +192,7 @@ function ReportCard({ data, time, userId, onSaved }: { data: Today; time: string
       <div className="report-foot">
         <button type="button" className="step" aria-label={`-1 ${t(`act.${active}`)}`} disabled={!values[active]} onClick={() => set(active, (values[active] ?? 0) - 1)}><Icon name="minus" size={20} /></button>
         <button type="button" className="step wide" aria-label={`+5 ${t(`act.${active}`)}`} onClick={() => set(active, (values[active] ?? 0) + 5)}>+5<Icon name={ICON[active][0]} size={18} /></button>
-        <button type="button" className="send" onClick={save} disabled={busy || (done && !dirty)}>{done && !dirty ? t("common.saved") : t("report.save")}</button>
+        <button type="button" className="send" onClick={save} disabled={busy || kept || (done && !dirty)}>{done && !dirty ? t("common.saved") : t("report.save")}</button>
       </div>
       {party && <div className="confetti" aria-hidden>{Array.from({ length: 24 }, (_, i) => <i key={i} style={{ ["--i" as string]: i }} />)}</div>}
     </section>

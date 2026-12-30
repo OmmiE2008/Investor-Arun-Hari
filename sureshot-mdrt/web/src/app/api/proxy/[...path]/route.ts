@@ -35,7 +35,13 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ path: string[] 
     }
   }
 
-  const upstream = await fetch(url, { method: req.method, headers, body, cache: "no-store" });
+  let upstream: Response;
+  try {
+    upstream = await fetch(url, { method: req.method, headers, body, cache: "no-store", signal: AbortSignal.timeout(90_000) });
+  } catch {
+    // The API is restarting or cannot be reached. Answer in the same shape as every other error, so screens can offer "Try again".
+    return NextResponse.json({ code: "api.unavailable", message: "The server is not answering. Please try again in a minute." }, { status: 503 });
+  }
   const contentType = upstream.headers.get("content-type") ?? "";
 
   if (contentType.includes("application/json")) {

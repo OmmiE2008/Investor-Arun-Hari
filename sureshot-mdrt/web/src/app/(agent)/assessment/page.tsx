@@ -57,7 +57,7 @@ export default function AssessmentPage() {
     setIndex(next >= 0 ? next : Math.max(0, from));
   }, [mine]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!mine) return <><ErrorBox error={error} /><Skeleton h={200} /></>;
+  if (!mine) return <Skeleton h={200} />;
   if (!mine.assigned) return <Frame><div className="card">{t("as.not_assigned")}</div></Frame>;
   if (mine.status === "Submitted" && mine.profile) return <Frame><ProfileView profile={mine.profile} /></Frame>;
 

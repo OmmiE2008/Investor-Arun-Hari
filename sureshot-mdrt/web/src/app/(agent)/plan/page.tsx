@@ -77,7 +77,7 @@ function GoalsTab() {
 
   const presentRate = data?.defaults.presentationRate ?? 0.6, contactRate = data?.defaults.contactRate ?? 0.5;
   const p = useMemo(() => plan(target, avg, close / 10, presentRate, contactRate), [target, avg, close, presentRate, contactRate]);
-  if (!data) return <><ErrorBox error={error} /><Skeleton h={140} n={2} /></>;
+  if (!data) return <Skeleton h={140} n={2} />;
   const name = (m: Metric) => (locale !== "en" && m.nameI18n[locale]) || m.name;
 
   if (data.current) return <LockedGoals data={data} name={name} onReset={() => setShowReset(true)} showReset={showReset} closeReset={() => { setShowReset(false); reload(); }} />;

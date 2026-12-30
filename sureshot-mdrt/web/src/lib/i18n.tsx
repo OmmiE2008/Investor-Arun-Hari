@@ -8,6 +8,7 @@ type Ctx = { locale: string; setLocale: (l: string) => void; t: (key: string, va
 
 const I18nContext = createContext<Ctx>({ locale: "en", setLocale: () => {}, t: (k) => k, ready: false });
 const STORAGE_KEY = "sureshot.locale";
+const bundleKey = (l: string) => `sureshot.strings.${l}`;
 
 export function readStoredLocale(): string | null {
   try {
@@ -30,14 +31,18 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     fetch(`/api/proxy/v1/i18n/${encodeURIComponent(locale)}`)
-      .then((r) => (r.ok ? r.json() : { strings: {} }))
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((d) => {
-        if (!cancelled) {
-          setBundle(d.strings ?? {});
-          setReady(true);
-        }
+        if (cancelled) return;
+        setBundle(d.strings ?? {});
+        try { localStorage.setItem(bundleKey(locale), JSON.stringify(d.strings ?? {})); } catch { /* storage full or blocked */ }
       })
-      .catch(() => setReady(true));
+      .catch(() => {
+        // Without a connection the last words downloaded in this language are used, so the app does not jump to English.
+        if (cancelled) return;
+        try { setBundle(JSON.parse(localStorage.getItem(bundleKey(locale)) ?? "{}")); } catch { setBundle({}); }
+      })
+      .finally(() => { if (!cancelled) setReady(true); });
     document.documentElement.lang = locale;
     document.documentElement.dir = locale === "ur" ? "rtl" : "ltr";
     return () => {

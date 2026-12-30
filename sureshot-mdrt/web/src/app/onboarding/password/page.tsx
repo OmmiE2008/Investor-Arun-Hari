@@ -2,7 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Brand, ErrorBox, Loading } from "@/components/ui";
+import { Brand, ErrorBox, Loading, TryAgain } from "@/components/ui";
 import { api, ApiError, routeForStep, SessionResponse, setSession } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { useSession } from "@/lib/useSession";
@@ -10,7 +10,7 @@ import { useSession } from "@/lib/useSession";
 export default function ChangePasswordPage() {
   const router = useRouter();
   const { t } = useI18n();
-  const { me, loading } = useSession({ step: "change_password" });
+  const { me, loading, error: down, retry } = useSession({ step: "change_password" });
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -36,6 +36,7 @@ export default function ChangePasswordPage() {
     }
   }
 
+  if (down) return <main className="agent-shell"><Brand /><TryAgain error={down} onRetry={retry} /></main>;
   if (loading) return <main className="agent-shell"><Loading /></main>;
   return (
     <main className="agent-shell">

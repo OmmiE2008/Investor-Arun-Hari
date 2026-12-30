@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Brand, Loading } from "@/components/ui";
+import { refreshSession } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 
 type Language = { code: string; englishName: string; nativeName: string };
@@ -14,11 +15,13 @@ export default function LanguagePage() {
   const [languages, setLanguages] = useState<Language[] | null>(null);
 
   useEffect(() => {
+    // Someone who is already signed in goes straight in and does not pick a language again.
+    refreshSession().then((r) => { if (r === "ok") router.replace("/home"); });
     fetch("/api/proxy/v1/languages")
       .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
       .then((d) => setLanguages(Array.isArray(d) && d.length ? d : [{ code: "en", englishName: "English", nativeName: "English" }]))
       .catch(() => setLanguages([{ code: "en", englishName: "English", nativeName: "English" }]));
-  }, []);
+  }, [router]);
 
   return (
     <main className="agent-shell">

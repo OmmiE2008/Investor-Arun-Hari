@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Brand, ErrorBox } from "@/components/ui";
@@ -15,6 +15,8 @@ export default function LoginPage() {
   const [mfaToken, setMfaToken] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [error, setError] = useState<unknown>(null);
+  const [ended, setEnded] = useState(false);
+  useEffect(() => { setEnded(new URLSearchParams(window.location.search).has("ended")); }, []);
   const [busy, setBusy] = useState(false);
 
   async function finish(s: SessionResponse) {
@@ -47,6 +49,7 @@ export default function LoginPage() {
       <Brand />
       <h1>{mfaToken ? t("mfa.title") : t("login.title")}</h1>
       <form className="stack" onSubmit={submit}>
+        {ended && !error && <div className="alert info">{t("login.ended")}</div>}
         <ErrorBox error={error} />
         {!mfaToken ? (
           <>

@@ -3,14 +3,14 @@
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import QRCode from "qrcode";
-import { Brand, ErrorBox, Loading } from "@/components/ui";
+import { Brand, ErrorBox, Loading, TryAgain } from "@/components/ui";
 import { api, routeForStep, SessionResponse, setSession } from "@/lib/api";
 import { useSession } from "@/lib/useSession";
 
 /** Staff with approve or configure rights must set up an authenticator app (English only: staff screen). */
 export default function MfaSetupPage() {
   const router = useRouter();
-  const { me, loading } = useSession({ step: "mfa_setup" });
+  const { me, loading, error: down, retry } = useSession({ step: "mfa_setup" });
   const [setup, setSetup] = useState<{ secret: string; otpAuthUri: string } | null>(null);
   const [qr, setQr] = useState<string | null>(null);
   const [code, setCode] = useState("");
@@ -38,6 +38,7 @@ export default function MfaSetupPage() {
     }
   }
 
+  if (down) return <main className="agent-shell"><Brand /><TryAgain error={down} onRetry={retry} /></main>;
   if (loading) return <main className="agent-shell"><Loading /></main>;
   return (
     <main className="agent-shell">

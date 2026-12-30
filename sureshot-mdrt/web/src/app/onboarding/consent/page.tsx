@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Brand, ErrorBox, Loading } from "@/components/ui";
+import { Brand, ErrorBox, Loading, TryAgain } from "@/components/ui";
 import { api, getMe, routeForStep } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { useSession } from "@/lib/useSession";
@@ -12,7 +12,7 @@ type Doc = { documentKey: string; version: number; title: string; body: string; 
 export default function ConsentPage() {
   const router = useRouter();
   const { t, locale } = useI18n();
-  const { loading } = useSession({ step: "consent" });
+  const { loading, error: down, retry } = useSession({ step: "consent" });
   const [docs, setDocs] = useState<Doc[] | null>(null);
   const [checked, setChecked] = useState<Record<string, boolean>>({});
   const [error, setError] = useState<unknown>(null);
@@ -40,6 +40,7 @@ export default function ConsentPage() {
     }
   }
 
+  if (down) return <main className="agent-shell"><Brand /><TryAgain error={down} onRetry={retry} /></main>;
   if (loading || !docs) return <main className="agent-shell"><Brand /><ErrorBox error={error} /><Loading /></main>;
   return (
     <main className="agent-shell">

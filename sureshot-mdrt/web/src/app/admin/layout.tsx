@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Loading } from "@/components/ui";
-import { api, logout } from "@/lib/api";
+import { Brand, errorText, Loading, TryAgain } from "@/components/ui";
+import { api, ApiError, logout } from "@/lib/api";
+import { useI18n } from "@/lib/i18n";
+import { retryFailed, useTrouble } from "@/lib/load";
 import { can, MeContext } from "@/components/admin/context";
 import { useSession } from "@/lib/useSession";
 import { allowed, DAILY, NAV } from "@/components/admin/nav";
@@ -13,15 +15,31 @@ import { Icon, Tiles } from "@/components/icons";
 type Counts = { pendingVerification: number; pendingLeave: number; pendingPosts: number; openQueries: number };
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  const { me, loading } = useSession({ require: "staff" });
+  const { me, loading, error, retry } = useSession({ require: "staff" });
   const path = usePathname();
   const router = useRouter();
   const main = useRef<HTMLElement>(null);
   const here = NAV.find((s) => s.items.some((i) => path.startsWith(i.href)))?.section ?? null;
   const [group, setGroup] = useState<string | null>(null);
+  const { t } = useI18n();
+  const trouble = useTrouble();
+  const [failed, setFailed] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
   const [counts, setCounts] = useState<Counts | null>(null);
 
+  // A click whose request fails always says so, even on a button that has no message of its own.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const show = (e: PromiseRejectionEvent) => {
+      if (!(e.reason instanceof ApiError)) return;
+      e.preventDefault();
+      setFailed(errorText(e.reason, t));
+      clearTimeout(timer);
+      timer = setTimeout(() => setFailed(null), 5000);
+    };
+    window.addEventListener("unhandledrejection", show);
+    return () => { clearTimeout(timer); window.removeEventListener("unhandledrejection", show); };
+  }, [t]);
   useEffect(() => { setGroup(here); setMenu(false); }, [here, path]);
   useEffect(() => { if (me && can(me, "reports.view")) api<Counts>("/v1/admin/reports/summary").then(setCounts).catch(() => undefined); }, [me, path]);
 
@@ -38,6 +56,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     return () => seen.disconnect();
   }, [loading, me]);
 
+  if (error) return <main className="agent-shell"><Brand /><TryAgain error={error} onRetry={retry} /></main>;
   if (loading || !me) return <main className="agent-shell"><Loading /></main>;
 
   const daily = DAILY.filter((i) => allowed(me, i.permission));
@@ -69,7 +88,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </nav>
 
         <header className="phone-top"><strong>{menu ? "All pages" : title}</strong></header>
-        <main ref={main} hidden={menu}>{children}</main>
+        <main ref={main} hidden={menu}>
+          {trouble && <div className="offline" role="alert"><Icon name="notice" size={18} /><span className="grow">Part of this page did not load. {t("err.server")}</span><button type="button" onClick={() => retryFailed()}>{t("err.retry")}</button></div>}
+          {children}
+        </main>
+        {failed && <div className="toast bad" role="alert">{failed}</div>}
         {menu && (
           <section className="phone-menu">
             {phoneGroups.map((s) => <div key={s.section}><h2>{s.section}</h2><Tiles cols={4} items={s.items.map((i) => ({ href: i.href, icon: i.icon, label: i.label, tone: i.tone }))} /></div>)}

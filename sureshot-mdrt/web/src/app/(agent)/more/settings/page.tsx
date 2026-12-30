@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ErrorBox } from "@/components/ui";
 import { Skeleton, useAgent, useLoad } from "@/components/agent/shell";
+import { AlertsCard } from "@/components/agent/alerts-card";
 import { Icon } from "@/components/icons";
 import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
@@ -33,7 +34,7 @@ export default function SettingsPage() {
   const [err, setErr] = useState<{ prof?: unknown; prefs?: unknown; pw?: unknown }>({});
   return (
     <div className="stack">
-
+      <AlertsCard />
       <details className="fold">
         <summary><Icon name="person" size={20} />{t("set.profile")}</summary>
         <div className="stack">

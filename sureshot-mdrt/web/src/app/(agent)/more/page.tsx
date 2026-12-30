@@ -26,7 +26,8 @@ export default function MorePage() {
       on("daily_execution") && { href: "/more/history", label: t("hist.title"), icon: "list", tone: "gray" },
       { href: "/more/mdrt", label: t("mdrt.title"), icon: "trophy", tone: "amber" },
       { href: "/more/growth", label: t("more.growth"), icon: "plan", tone: "green" },
-      on("achievements") && { href: "/more/achievements", label: t("ach.title"), icon: "sparkle", tone: "purple" },
+      on("points") && { href: "/more/rewards", label: t("pts.title"), icon: "sparkle", tone: "amber" },
+      on("achievements") && { href: "/more/achievements", label: t("ach.title"), icon: "shield", tone: "purple" },
       on("leave") && { href: "/more/leave", label: t("more.leave"), icon: "leave", tone: "amber" },
     ]],
     ["more.g_together", [

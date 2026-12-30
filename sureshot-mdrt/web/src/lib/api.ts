@@ -18,7 +18,31 @@ export type SessionResponse = {
 export type NextStep = "change_password" | "mfa_setup" | "consent" | "profile" | "complete";
 
 let accessToken: string | null = null;
-let refreshing: Promise<boolean> | null = null;
+let refreshing: Promise<Refresh> | null = null;
+
+/** "out" means the session really ended. "down" means the server or the connection failed, so the person stays signed in. */
+export type Refresh = "ok" | "out" | "down";
+
+/** No answer at all: the phone is offline or the server cannot be reached. */
+export const isOffline = (e: unknown) => e instanceof ApiError && (e.status === 0 || e.code === "api.unavailable");
+export const isServerDown = (e: unknown) => isOffline(e) || (e instanceof ApiError && e.status >= 500);
+
+/** Tells the open screen that the session has ended, so it can go to sign-in instead of failing on every tap. */
+export const SIGNED_OUT = "sureshot:signed-out";
+
+async function send(url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch (e) {
+    if (e instanceof DOMException && e.name === "AbortError") throw e;
+    throw new ApiError(0, "network", "No connection. Check your internet and try again.");
+  }
+}
+
+async function failure(res: Response): Promise<ApiError> {
+  const data = await res.json().catch(() => ({}));
+  return new ApiError(res.status, data?.code ?? "error", data?.message ?? "Something went wrong. Please try again.", data?.details);
+}
 
 export function setSession(s: SessionResponse) {
   if (s.accessToken) accessToken = s.accessToken;
@@ -29,21 +53,33 @@ export function clearSession() {
 }
 
 /** Uses the httpOnly refresh cookie to get a new access token. */
-export function refreshSession(): Promise<boolean> {
-  refreshing ??= (async () => {
+export function refreshSession(): Promise<Refresh> {
+  refreshing ??= (async (): Promise<Refresh> => {
     try {
-      const res = await fetch("/api/proxy/v1/auth/refresh", { method: "POST" });
-      if (!res.ok) {
-        accessToken = null;
-        return false;
+      const res = await send("/api/proxy/v1/auth/refresh", { method: "POST" });
+      if (res.ok) {
+        setSession(await res.json());
+        return "ok";
       }
-      setSession(await res.json());
-      return true;
+      if (res.status >= 500 || res.status === 429) return "down";
+      const had = accessToken !== null;
+      accessToken = null;
+      if (had) window.dispatchEvent(new Event(SIGNED_OUT));
+      return "out";
+    } catch {
+      return "down";
     } finally {
       setTimeout(() => (refreshing = null), 0);
     }
   })();
   return refreshing;
+}
+
+/** After a 401: true when the call can be repeated. Throws when we cannot tell because the connection failed. */
+async function renewed(): Promise<boolean> {
+  const r = await refreshSession();
+  if (r === "down") throw new ApiError(0, "network", "No connection. Check your internet and try again.");
+  return r === "ok";
 }
 
 export async function api<T = unknown>(path: string, init: RequestInit & { json?: unknown } = {}, retry = true): Promise<T> {
@@ -54,14 +90,11 @@ export async function api<T = unknown>(path: string, init: RequestInit & { json?
     headers.set("content-type", "application/json");
     body = JSON.stringify(init.json);
   }
-  const res = await fetch(`/api/proxy${path}`, { ...init, headers, body });
+  const res = await send(`/api/proxy${path}`, { ...init, headers, body });
   if (res.status === 401 && retry && !path.startsWith("/v1/auth/")) {
-    if (await refreshSession()) return api<T>(path, init, false);
+    if (await renewed()) return api<T>(path, init, false);
   }
-  if (!res.ok) {
-    const data = await res.json().catch(() => ({}));
-    throw new ApiError(res.status, data.code ?? "error", data.message ?? "Something went wrong.", data.details);
-  }
+  if (!res.ok) throw await failure(res);
   if (res.status === 204 || res.status === 202) return undefined as T;
   const type = res.headers.get("content-type") ?? "";
   return (type.includes("json") ? res.json() : res.text()) as Promise<T>;
@@ -71,16 +104,15 @@ export async function api<T = unknown>(path: string, init: RequestInit & { json?
 export async function apiBlob(path: string, retry = true): Promise<Blob> {
   const headers = new Headers();
   if (accessToken) headers.set("authorization", `Bearer ${accessToken}`);
-  const res = await fetch(`/api/proxy${path}`, { headers });
-  if (res.status === 401 && retry && (await refreshSession())) return apiBlob(path, false);
-  if (!res.ok) {
-    const data = await res.json().catch(() => ({}));
-    throw new ApiError(res.status, data.code ?? "error", data.message ?? "Something went wrong.", data.details);
-  }
+  const res = await send(`/api/proxy${path}`, { headers });
+  if (res.status === 401 && retry && (await renewed())) return apiBlob(path, false);
+  if (!res.ok) throw await failure(res);
   return res.blob();
 }
 
 export async function logout() {
+  // The next person on this phone must not get this person's alerts.
+  await Promise.race([import("./push").then((p) => p.disablePush()), new Promise((r) => setTimeout(r, 2500))]).catch(() => undefined);
   await fetch("/api/proxy/v1/auth/logout", { method: "POST" }).catch(() => undefined);
   clearSession();
 }

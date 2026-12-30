@@ -3,22 +3,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/icons";
 import { ErrorBox } from "@/components/ui";
-import { api } from "@/lib/api";
 
 export const inr = (n: number) => "₹" + Math.round(n ?? 0).toLocaleString("en-IN");
 export const day = (d?: string) => (d ? new Date(d.length === 10 ? d + "T00:00:00" : d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "");
 export const when = (d?: string) => (d ? new Date(d).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "");
 
-export function useAdminLoad<T>(path: string | null) {
-  const [data, setData] = useState<T | null>(null);
-  const [error, setError] = useState<unknown>(null);
-  const reload = useCallback(async () => {
-    if (!path) return;
-    try { setData(await api<T>(path)); setError(null); } catch (e) { setError(e); }
-  }, [path]);
-  useEffect(() => { reload(); }, [reload]);
-  return { data, error, reload, setData };
-}
+export { useLoad as useAdminLoad } from "@/lib/load";
+import { useLoad as useAdminLoad } from "@/lib/load";
 
 /** Approve in one click; reject opens an inline reason box (no pop-ups, no page change). */
 export function Decide({ onApprove, onReject, approveLabel = "Approve", rejectLabel = "Reject", needReasonToApprove = false }:

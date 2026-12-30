@@ -3,6 +3,13 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // Addresses used in older messages and alerts still open the right screen.
+  async redirects() {
+    return [
+      ["/today", "/home"], ["/report", "/home#report"], ["/goals", "/plan"], ["/calendar", "/more/calendar"], ["/me/privacy", "/more/privacy"],
+      ["/notifications", "/more/notifications"], ["/rewards", "/more/rewards"], ["/agent", "/home"],
+    ].map(([source, destination]) => ({ source, destination, permanent: false }));
+  },
   async headers() {
     return [
       {
@@ -13,6 +20,7 @@ const nextConfig: NextConfig = {
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
         ],
       },
+      { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache" }] },
     ];
   },
 };

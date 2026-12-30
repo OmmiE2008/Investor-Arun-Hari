@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Brand, ErrorBox, fieldErrors, Loading } from "@/components/ui";
+import { Brand, ErrorBox, fieldErrors, Loading, TryAgain } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { useSession } from "@/lib/useSession";
@@ -10,7 +10,7 @@ import { useSession } from "@/lib/useSession";
 export default function ProfilePage() {
   const router = useRouter();
   const { t } = useI18n();
-  const { me, loading } = useSession({ step: "profile" });
+  const { me, loading, error: down, retry } = useSession({ step: "profile" });
   const [form, setForm] = useState({ fullName: "", city: "", state: "", agencyCode: "", branch: "", division: "", dateOfBirth: "", yearsAsAgent: "" });
   const [error, setError] = useState<unknown>(null);
   const errs = fieldErrors(error);
@@ -40,6 +40,7 @@ export default function ProfilePage() {
     }
   }
 
+  if (down) return <main className="agent-shell"><Brand /><TryAgain error={down} onRetry={retry} /></main>;
   if (loading) return <main className="agent-shell"><Loading /></main>;
   const field = (k: keyof typeof form, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
     <label>{label}<input value={form[k]} onChange={set(k)} {...props} />{errs[k] && <span className="field-error">{errs[k]}</span>}</label>
