@@ -75,14 +75,14 @@ class _RewardsScreenState extends State<RewardsScreen> {
                 for (final i in shop)
                   ListTile(
                     leading: icon(_shopIcons[i['icon']] ?? Icons.emoji_events_outlined),
-                    title: Text(i['name'] as String, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    title: Text(i['name'] as String, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
                     subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(i['description'] as String),
                       if ((i['cost'] as num) > balance && i['stock'] != 0) Padding(padding: const EdgeInsets.only(top: 6), child: ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(minHeight: 4, color: const Color(0xFFC39A4F), value: (balance / (i['cost'] as num)).clamp(0, 1).toDouble()))),
                     ]),
                     trailing: i['stock'] == 0 ? Text(s.t('pts.sold_out'))
                         : (i['cost'] as num) > balance ? Text(s.t('pts.more_needed', {'n': (i['cost'] as num) - balance}))
-                        : FilledButton(onPressed: () => redeem(s, i, balance, reload), child: Text(s.t('pts.get', {'n': i['cost']}))),
+                        : FilledButton(style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12)), onPressed: () => redeem(s, i, balance, reload), child: Text(s.t('pts.get', {'n': i['cost']}))),
                   ),
               ]),
             1 => top.isEmpty ? empty('pts.league_empty') : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

@@ -23,7 +23,8 @@ export default function SettingsPage() {
       <h1>Settings</h1>
       <input type="search" className="find" placeholder="Find a setting" aria-label="Find a setting" value={find} onChange={(e) => setFind(e.target.value)} style={{ marginTop: 10 }} />
       <ErrorBox error={error} />
-      {!text && <Tabs tabs={groups.map((g) => [g, area(g)])} value={current ?? ""} onChange={setTab} />}
+      {!text && <div className="m-hide"><Tabs tabs={groups.map((g) => [g, area(g)])} value={current ?? ""} onChange={setTab} /></div>}
+      {!text && <select className="m-only" aria-label="Area" value={current ?? ""} onChange={(e) => setTab(e.target.value)}>{groups.map((g) => <option key={g} value={g}>{area(g)}</option>)}</select>}
       {shown.length > 0 && <div className="setbox" style={{ marginTop: text ? 12 : 0 }}>{shown.map((s) => <SettingRow key={s.key} s={s} onSaved={reload} />)}</div>}
       {data && shown.length === 0 && <p className="muted">No setting matches &quot;{find}&quot;.</p>}
     </>

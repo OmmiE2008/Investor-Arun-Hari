@@ -20,8 +20,8 @@ export default function LeavePage() {
   return (
     <div className="stack">
       {balance.data && (
-        <section className="card row" style={{ gap: 12, flexWrap: "wrap" }}>
-          <div className="grow"><div className="muted" style={{ fontSize: "0.8rem" }}>{t("leave.remaining")}</div><strong style={{ fontSize: "1.6rem" }}>{balance.data.remaining}</strong></div>
+        <section className="card stack" style={{ gap: 12, flexWrap: "wrap" }}>
+          <div><div className="muted" style={{ fontSize: "0.8rem" }}>{t("leave.remaining")}</div><strong style={{ fontSize: "1.6rem" }}>{balance.data.remaining}</strong></div>
           <div className="sub">{t("leave.balance_line", { year: balance.data.allowancePerYear, month: balance.data.allowancePerMonth, used: balance.data.used, pending: balance.data.pending })}</div>
         </section>
       )}

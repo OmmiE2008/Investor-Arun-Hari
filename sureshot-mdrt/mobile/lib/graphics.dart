@@ -24,11 +24,11 @@ ThemeData appTheme(String band) {
     useMaterial3: true,
     fontFamily: 'RedHatText',
     fontFamilyFallback: const ['Roboto'],
+    textTheme: const TextTheme(bodyLarge: TextStyle(letterSpacing: 0), bodyMedium: TextStyle(letterSpacing: 0), bodySmall: TextStyle(letterSpacing: 0), titleMedium: TextStyle(letterSpacing: 0), titleSmall: TextStyle(letterSpacing: 0), labelLarge: TextStyle(letterSpacing: 0), labelMedium: TextStyle(letterSpacing: 0), labelSmall: TextStyle(letterSpacing: 0)),
     colorScheme: ColorScheme.fromSeed(seedColor: accent, primary: accent, surface: pearl, onSurface: ink, surfaceContainerHigh: Colors.white, surfaceContainerLow: Colors.white, secondaryContainer: line, onSecondaryContainer: ink),
     scaffoldBackgroundColor: pearl,
   );
   return base.copyWith(
-    textTheme: base.textTheme.apply(letterSpacingFactor: 0),
     cardTheme: CardThemeData(color: Colors.white, elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20))),
     appBarTheme: const AppBarTheme(backgroundColor: pearl, scrolledUnderElevation: 0, centerTitle: false, titleTextStyle: TextStyle(fontFamily: display, fontSize: 21, fontWeight: FontWeight.w700, color: ink)),
     filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(backgroundColor: action, foregroundColor: Colors.white, shape: shape, textStyle: const TextStyle(fontFamily: 'RedHatText', fontSize: 15, fontWeight: FontWeight.w600))),
