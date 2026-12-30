@@ -208,13 +208,25 @@ Cohort overview, agent directory, assessment, goal register, daily discipline, t
 result, business progress, accountability register, notification delivery and audit, plus mentor effectiveness,
 interventions and practice. **Done** as CSV and XLSX; PDF not built.
 
+## Engagement, rewards and dead ends (30 Dec 2026)
+
+| Area | What was added |
+|---|---|
+| Points and levels | Module `points`. Seven ways to earn, six levels, a weekly league and a reward shop. The ledger cannot be edited, and a refused reward gives the points back |
+| Messages by hand | Admin > Messages > Send now: choose a group or named agents, see who gets it, add bonus points |
+| Automatic messages | Admins create, change, switch on and end them in the app. All starter messages are off until switched on |
+| Phone alerts | Web Push from the web app without outside accounts. The store apps still need Firebase |
+| Sound and vibration | Web and phone app, with a switch for each. iPhone browsers have no vibration for web pages |
+| Fallbacks | A screen that cannot load offers "Try again". A lost connection no longer signs anyone out. A daily report sent offline waits on the phone and goes out by itself |
+| Dead ends | Alerts that led to missing pages, missing-page and error screens, and old links |
+
 ## Still open
 
 1. **File attachments on the phone and for agent posts and queries.** Needs a file-picker package and an upload step; the
    server already stores private files.
 2. **PDF export** of reports. Certificates have a printable page today.
 3. **Scheduled report emails** (AD31).
-4. **Outside accounts**: Firebase push, WhatsApp Business, email, SMS codes, Meet/Zoom, Claude API key, S3, hosting and domain.
+4. **Outside accounts**: Firebase push for the store apps, WhatsApp Business, email, SMS codes, Meet/Zoom, Claude API key, S3, hosting and domain.
    Steps are in [deployment.md](deployment.md).
 5. **Translations**: 11 languages to translate; Hindi needs a native speaker's review.
 6. **Legal review** of accountability policies and consent wording.

@@ -29,7 +29,8 @@ and an Application Load Balancer with an ACM certificate for `api.<domain>` and 
 | Behind a load balancer | `Proxy__KnownProxies__0` | The load balancer's address range, so limits apply per real client |
 | Allowed origins | `Cors__Origins__0` | Only if the browser calls the API directly |
 | Files | `Files__S3Bucket`, `Files__S3Region` | Bucket stays private; the API hands out short signed links. Prefer an IAM role over `Files__S3AccessKey`/`Files__S3SecretKey` |
-| Push | `Channels__FcmProjectId`, `Channels__FcmServiceAccountJson` | From the Firebase project of the Android and iOS apps |
+| Phone alerts from the web app | `Channels__PublicBaseUrl` | The https address of the web app. No other account is needed: the server makes and keeps its own signing key. iPhones show alerts only after the agent adds the app to the Home Screen |
+| Push for the store apps | `Channels__FcmProjectId`, `Channels__FcmServiceAccountJson` | From the Firebase project of the Android and iOS apps |
 | WhatsApp | `Channels__WhatsAppPhoneNumberId`, `Channels__WhatsAppAccessToken` | Official WhatsApp Business Platform only; templates approved by Meta |
 | Email | `Channels__SmtpHost`, `Channels__SmtpUser`, `Channels__SmtpPassword`, `Channels__EmailFrom` | For example Amazon SES SMTP |
 | Links in messages | `Channels__PublicBaseUrl` | `https://app.<domain>` |
